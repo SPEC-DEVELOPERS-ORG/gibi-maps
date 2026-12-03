@@ -1,0 +1,46 @@
+# 02 · Architecture and decisions
+
+## System shape
+
+One Next.js App Router application runs on Node.js. React Server Components render the directory, search results, and place details as HTML. A small Client Component loads Leaflet in the browser. PostgreSQL stores campus identity, immutable releases, the currently published release for each campus, and publication history. TypeScript operator commands live in the same repository and run separately under a privileged operator identity. An optional approved basemap serves imagery directly to the browser. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+
+```mermaid
+flowchart LR
+    V[Visitor browser] -->|HTTPS| W[Next.js application on Node.js]
+    W -->|Campus and release reads| DB[(PostgreSQL)]
+    O[Release operator] -->|Restricted commands| P[Publication module]
+    S[Campus steward] -->|Approval of artifact digest| O
+    P -->|Validate and publish| DB
+    V -.->|Optional approved tiles| M[Basemap provider]
+```
+
+## Module ownership
+
+| Module | Owns | Uses |
+| --- | --- | --- |
+| Campus registry | University and campus identities, immutable public slugs, current-release lookup, and published campus discovery | Server-only PostgreSQL access with parameterized queries |
+| Place directory | Campus-scoped list, search, category filtering, details, and building public page data from a single release | Campus registry and the public release schema |
+| Web presentation | App Router pages, URL parameters, React Server Components, accessibility, page errors, and the Leaflet Client Component | Campus registry discovery and place directory reads |
+| Publication | Candidate validation, digest checking, approval records, immutable release creation, rollback, withdrawal, and audit transactions | Campus registry and the shared release schema |
+| Deployment configuration | Environment settings, credentials, static files, basemap settings, health check, and runtime logging | Managed hosting and database services |
+
+Keep App Router entry points thin. Server Components call the directory and registry modules directly. The browser map receives only the public place data for the page. Keep database access server-only and publication out of the web entry points. The publication commands are the sole writers of campus data and live pointers. Separate runtime and operator database credentials so web requests cannot mutate release state or read approvals and audit details. The delivery lead confirms the grants before staging. [Next.js backend patterns](https://nextjs.org/docs/app/guides/backend-for-frontend)
+
+App Router entry points live in `src/app/`. Public UI modules live in `src/features/`, shared public types in `src/lib/campus-types.ts`, and server-only modules in `src/server/`. Database migrations live in `db/migrations/`. Salahadin owns the operator entry points in `scripts/campus/`. See the [file ownership map](08-team-assignments.md) for individual boundaries and the [backlog](09-task-backlog.md) for exact paths.
+
+## Proposed architectural decisions
+
+| ID | Decision and reasoning | Cost or trigger to revisit |
+| --- | --- | --- |
+| ADR-01 | Use Next.js App Router with TypeScript, Node.js, PostgreSQL, and Leaflet. Use one repository and one web deployment. App Router supplies routing and server rendering, so the team can build public pages without maintaining a separate API service. Keeping browser interactivity in the map component gives beginners a clear boundary to work within. | Teach the server and client boundary during onboarding. Pin supported versions and select the database driver, migration, and test tooling during foundation. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components) · [Leaflet](https://leafletjs.com/) |
+| ADR-02 | Use `/universities/{universitySlug}/campuses/{campusSlug}` as the public scope and one shared schema. Resolve both slugs together. Campus ownership and the live release relationship are enforced in the database. | University-specific hosting or data residency would require a new decision. [PostgreSQL constraints](https://www.postgresql.org/docs/18/ddl-constraints.html) |
+| ADR-03 | Store each bounded data release as an immutable JSONB snapshot. Public reads resolve one approved snapshot per request. Atomic pointer changes support publication and rollback without editing data in place. | Loading a campus snapshot on every request trades query efficiency for simple release semantics. Revisit relational per-place storage or indexing only if payload caps, search needs, or measured response times require it. |
+| ADR-04 | Render directory and detail pages on the server and pass the approved map data to the Leaflet Client Component. Use ordinary links and GET forms so browsing and searching work before hydration and with JavaScript disabled. Use WGS 84 GeoJSON and plain coordinate and bounding-box validation. | Spatial queries, complex geometry, and route networks would justify a new data and dependency decision. [GeoJSON RFC 7946](https://www.rfc-editor.org/rfc/rfc7946.html) |
+| ADR-05 | Use restricted operator commands and an evidence-backed steward sign-off. A repeatable release procedure and two-person approval cover the initial publication workload with few privileged surfaces. | Reconsider an editing interface when review volume or campus ownership demands delegated access. |
+| ADR-06 | Serve readable pages independently of basemap imagery. Enable outside tiles per environment only after approval of the provider, attribution, usage terms, and privacy implications. | Imagery quality, usage limits, or privacy requirements may favor a different provider or an approved local basemap. |
+
+## Deployment and security
+
+Use local, staging, and production environments with separate databases and credentials. Deploy a single Next.js web unit on the Node.js runtime behind HTTPS with same-origin static assets and a managed PostgreSQL instance. Staging normally uses synthetic geography. Any real staging preview requires restricted access and steward authorization. Render catalog routes on request, read live releases without persistent Next.js caching, and ensure HTML responses include `Cache-Control: no-store` through the hosting layer. Use full document navigation for campus and place links at launch so each navigation reads the live release after publication, rollback, or withdrawal. Cache fingerprinted static assets. [Next.js navigation](https://nextjs.org/docs/app/getting-started/linking-and-navigating) · [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting)
+
+Render place data as React text and pass serializable public props across the client boundary. Use validated configuration and a restrictive content security policy that supports Next.js scripts and explicitly allows any approved imagery origin. Keep credentials in server-only environment settings backed by the hosting secret store. Use named operator identities, least-privilege command access, and HTTPS in staging and production. Operational logs record route patterns, response class, and timing. Exclude visitor query strings, raw credentials, and evidence. The audit log for operators has separate access and purpose.
