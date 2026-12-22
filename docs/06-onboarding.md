@@ -4,7 +4,7 @@
 
 Read the [requirements](01-requirements.md), then follow the campus request path in the [architecture](02-architecture.md). Review [geographic data and publication](04-geographic-data.md) before handling any map data. Learn how to trace one requirement from its acceptance criterion to a planned test in the [verification plan](07-verification.md).
 
-The repository is at the documentation stage. The delivery plan schedules project setup for the foundation phase after implementation is authorized. Exact commands and dependency pins will be recorded with that setup. Start with the App Router distinction between Server Components, which can read the database through server-only modules, and Client Components, which run browser interactivity such as the Leaflet map. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+The repository is an npm workspace with `backend/` (Express API), `frontend/` and `dashboard/` (React with Vite), and `shared/` (types and the API client). The [README](../README.md) lists the pinned versions, setup commands, and scripts. Start by tracing one request: a frontend page loader calls the shared API client, which calls a backend route, which reads through the campus repository.
 
 ## Local workflow once the project is bootstrapped
 

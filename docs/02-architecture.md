@@ -1,5 +1,7 @@
 # 02 · Architecture and decisions
 
+> **Structure update (December 2026).** The repository follows the layout in `.coderabbit.yaml`: a single shared `backend/` API, a React `dashboard/` for administration, and a React `frontend/` for users. Both apps call the backend through the `VITE_API_URL` setting. Where this document describes one Next.js App Router application, Server Components, or `src/app/` paths, that layout is superseded. Campus scoping, release semantics, data classes, and security rules below still apply. See the [README](../README.md) for the current layout.
+
 ## System shape
 
 One Next.js App Router application runs on Node.js. React Server Components render the directory, search results, and place details as HTML. A small Client Component loads Leaflet in the browser. PostgreSQL stores campus identity, immutable releases, the currently published release for each campus, and publication history. TypeScript operator commands live in the same repository and run separately under a privileged operator identity. An optional approved basemap serves imagery directly to the browser. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
