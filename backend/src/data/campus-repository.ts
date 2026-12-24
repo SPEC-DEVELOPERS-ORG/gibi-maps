@@ -39,7 +39,6 @@ export interface RepositoryOptions {
  */
 function toPublicPlace(place: Place): PublicPlace {
   return {
-    placeId: place.placeId,
     slug: place.slug,
     name: place.name,
     categoryKey: place.categoryKey,

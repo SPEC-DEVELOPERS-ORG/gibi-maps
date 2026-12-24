@@ -79,7 +79,7 @@ describe("public API", () => {
     });
     const res = await request(leakyApp).get("/api/universities/example-university/campuses/main");
     expect(Object.keys(res.body.places[0]).sort()).toEqual(
-      ["categoryKey", "description", "geometry", "name", "placeId", "slug"],
+      ["categoryKey", "description", "geometry", "name", "slug"],
     );
   });
 

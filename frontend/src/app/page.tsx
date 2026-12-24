@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { SampleDataBanner } from "@/features/directory/SampleDataBanner.tsx";
 import { UniversityDirectory } from "@/features/directory/UniversityDirectory.tsx";
+import { LoadFailed, loadFailedMetadata } from "@/features/status/LoadFailed.tsx";
 import { listUniversities } from "@/lib/api.ts";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return (await listUniversities()) ? {} : loadFailedMetadata;
+}
 
 export default async function HomePage() {
   const universities = await listUniversities();
+  if (!universities) return <LoadFailed />;
+
   const hasSample = universities.some((u) => u.campuses.some((c) => c.dataClass === "SAMPLE"));
 
   return (

@@ -39,14 +39,14 @@ The paths below are the planned ones. Translate them with the table above.
 | Salahadin | `db/migrations/`, `src/server/`, `scripts/campus/`, and `tests/integration/` | Supplies typed, server-only reads for published university, campus, and place data. Supplies sample loader and release operations. |
 | Edom | `src/app/page.tsx`, `src/app/universities/[universitySlug]/campuses/[campusSlug]/`, and `src/features/directory/` | Composes the page using Salahadin’s data, Mekdes’s search, and Yanet’s map. Owns the campus and place route files and the page-side wiring. |
 | Yanet | `src/features/map/` | Exports one map component that accepts a viewport and public GeoJSON. Edom imports it and provides the data. |
-| Mekdes | `src/features/search/` and `tests/unit/campus-search.test.ts` | Exports the filter form and search helper. Edom passes the current campus’s places and category data to the helper and uses the returned results for both the list and map. |
+| Mekdes | `src/features/search/` and `tests/unit/campus-search.test.ts` | Exports the filter form, and the search helper used by the backend. Edom shows the backend’s results in both the list and map. |
 | Abdisa | App shell and config, `src/lib/campus-types.ts`, `src/app/healthz/`, `.github/workflows/`, and `tests/e2e/` | Publishes the shared types and integration expectations before feature work, then reviews and verifies the complete flow. |
 
 ## How the features meet
 
 1. Abdisa and Salahadin agree on the fields in `src/lib/campus-types.ts` using the [web and data contracts](03-contracts.md). Abdisa lands the shared types and app shell first so the three feature branches can start with fictional inputs.
 2. Salahadin supplies the published campus lookup. It resolves the university and campus together and keeps evidence and operator details server-side. Edom uses this lookup in the campus and detail pages.
-3. Mekdes’s search helper accepts the resolved campus’s place records and the page’s query values. It returns match results or a validation state. The filter form submits to the same campus URL. Edom uses the same result list for the directory and the browser map payload.
+3. Mekdes’s search helper runs in the backend, where place aliases are available. The filter form submits to the campus page with GET, and the page forwards `q` and `category` to the backend. The backend returns matching places or a validation state. Edom uses that one result for both the directory list and the browser map payload. Salahadin adds the query parameters to the campus route with Mekdes.
 4. Yanet’s map accepts only the approved viewport and the public properties listed in the contracts. It works with a fictional fixture during development. Edom wires it into both pages once the component is ready.
 
 Each file has a primary owner. If your task needs a change in another person’s file, agree on the handoff with that owner before editing. Edom owns the integration changes to public routes. Abdisa approves shared type changes and reviews the team’s PRs. Salahadin reviews Abdisa’s PRs. The JiT steward is a separate institutional role and approves geographic data for release.

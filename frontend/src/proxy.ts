@@ -11,9 +11,12 @@ export const config = {
  * When a page calls `notFound()` or throws, Next.js sends an empty body and
  * draws the message in the browser. Visitors without JavaScript would see a
  * blank page (FR-02), so these cases get a complete page from here instead.
+ * `lib/api.ts` covers a backend that changes between this check and the page.
  */
 export async function proxy(request: NextRequest) {
-  const [, , universitySlug, , campusSlug] = request.nextUrl.pathname.split("/");
+  // Decode after splitting, so an encoded slash stays inside its slug and is
+  // rejected below. Next.js has already answered 400 for malformed encoding.
+  const [, , universitySlug, , campusSlug] = request.nextUrl.pathname.split("/").map(decodeURIComponent);
 
   let apiPath = "/api/universities";
   if (universitySlug !== undefined && campusSlug !== undefined) {

@@ -15,7 +15,7 @@ export function PlaceList({ places, categories }: Props) {
       </h2>
       <ul className="place-list">
         {places.map((place) => (
-          <li key={place.placeId} className="place-list__item">
+          <li key={place.slug} className="place-list__item">
             <span className="place-list__name">{place.name}</span>
             <span className="place-list__category">{labels.get(place.categoryKey)}</span>
           </li>

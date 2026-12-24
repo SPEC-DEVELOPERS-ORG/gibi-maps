@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PlaceList } from "@/features/directory/PlaceList.tsx";
 import { SampleDataBanner } from "@/features/directory/SampleDataBanner.tsx";
+import { LoadFailed, loadFailedMetadata } from "@/features/status/LoadFailed.tsx";
 import { getCampus } from "@/lib/api.ts";
 
 interface Props {
@@ -9,13 +10,15 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { universitySlug, campusSlug } = await params;
-  const { campus, university } = await getCampus(universitySlug, campusSlug);
-  return { title: `${campus.name}, ${university.name}` };
+  const data = await getCampus(universitySlug, campusSlug);
+  return data ? { title: `${data.campus.name}, ${data.university.name}` } : loadFailedMetadata;
 }
 
 export default async function CampusPage({ params }: Props) {
   const { universitySlug, campusSlug } = await params;
-  const { campus, university, categories, places } = await getCampus(universitySlug, campusSlug);
+  const data = await getCampus(universitySlug, campusSlug);
+  if (!data) return <LoadFailed />;
+  const { campus, university, categories, places } = data;
 
   return (
     <div className="stack-lg">

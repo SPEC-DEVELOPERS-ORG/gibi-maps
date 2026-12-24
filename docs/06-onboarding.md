@@ -10,7 +10,7 @@ The repository is an npm workspace with `backend/` (Express API), `frontend/` (N
 
 1. Clone the team repository and install Git, Node.js 24, and npm. Everything else comes from the locked project dependencies.
 2. Run `npm ci` from the repository root. PostgreSQL is needed once GM-02 lands.
-3. Copy each `.env.example` to its ignored local file, as shown in the [README](../README.md). Expect separate local database credentials for web reads and operator commands, plus optional imagery configuration. Keep secrets server-only, and keep production credentials and evidence out of developer machines and Git.
+3. Copy each `.env.example` to its ignored local file, as shown in the [README](../README.md). Only `backend/` will hold database credentials, with separate ones for public reads and operator commands. `frontend/` and `dashboard/` need just the backend address. Keep secrets server-only, and keep production credentials and evidence out of developer machines and Git.
 4. Start `npm run dev:backend` and `npm run dev:frontend` in separate terminals. Open the directory and confirm the sample banner. Compare the `main` campus of both fictional universities to see how the same slug resolves in different scopes.
 5. Run what CI runs: `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. Before opening a PR, try the affected page or route. For API changes, check which fields reach the browser.
 

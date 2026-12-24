@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const loadFailedMetadata: Metadata = {
+  // Absolute, because the home page does not get the layout's title template.
+  title: { absolute: "Something went wrong · Gibi Maps" },
+  robots: { index: false },
+};
+
 export function LoadFailed() {
   return (
     <section className="stack" aria-labelledby="error-title">

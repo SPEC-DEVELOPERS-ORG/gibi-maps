@@ -67,8 +67,12 @@ export interface CampusSummary {
   readonly dataClass: DataClass;
 }
 
-/** A place as the public API returns it. Aliases stay on the server for search. */
-export type PublicPlace = Omit<Place, "aliases">;
+/**
+ * A place as the public API returns it. `placeId` is for publication checks and
+ * `aliases` for search, so both stay in the backend. Use `slug` to identify a
+ * place within its campus.
+ */
+export type PublicPlace = Omit<Place, "placeId" | "aliases">;
 
 /** `GET /api/universities` */
 export interface UniversityListResponse {

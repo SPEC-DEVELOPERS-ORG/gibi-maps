@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampusResponse, UniversityListResponse } from "@gibi-maps/shared";
 
@@ -27,7 +28,6 @@ const campus: CampusResponse = {
   categories: [{ key: "library", label: "Library" }],
   places: [
     {
-      placeId: "p1",
       slug: "central",
       name: "Central <Reading> Room",
       categoryKey: "library",
@@ -37,10 +37,12 @@ const campus: CampusResponse = {
 };
 
 const campusUrl = "/universities/example-university/campuses/main";
-const nextBin = import.meta.resolve("next/dist/bin/next").replace("file://", "");
+const nextBin = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 
 let responses: Record<string, unknown> = {};
 let backendDown = false;
+/** Runs once, after the backend has answered the check made by proxy.ts. */
+let afterCheck: (() => void) | undefined;
 let backend: Server;
 let frontend: ChildProcess;
 let origin: string;
@@ -79,6 +81,10 @@ beforeAll(async () => {
     const body = responses[req.url ?? ""];
     res.writeHead(backendDown ? 500 : body ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(body ?? {}));
+    if (req.method === "HEAD") {
+      afterCheck?.();
+      afterCheck = undefined;
+    }
   });
   const backendPort = await listen(backend);
   const port = await freePort();
@@ -94,6 +100,7 @@ afterAll(() => {
 
 beforeEach(() => {
   backendDown = false;
+  afterCheck = undefined;
   responses = { "/api/universities": list, [`/api${campusUrl}`]: campus };
 });
 
@@ -127,6 +134,26 @@ describe("pages without JavaScript", () => {
     expect(status).toBe(404);
     expect(visible).toContain("We couldn&#x27;t find that page");
     expect((await visit("/")).visible).not.toContain("Main Campus");
+  });
+
+  it("treats a percent-encoded address as the same campus", async () => {
+    const { status, visible } = await visit("/universities/%65xample-university/campuses/main");
+    expect(status).toBe(200);
+    expect(visible).toContain("Main Campus");
+  });
+
+  it("answers 404 when a campus is withdrawn between the check and the page load", async () => {
+    afterCheck = () => (responses = { "/api/universities": { universities: [] } });
+    const { status, visible } = await visit(campusUrl);
+    expect(status).toBe(404);
+    expect(visible).toContain("We couldn&#x27;t find that page");
+  });
+
+  it.each(["/", campusUrl])("explains a failure between the check and loading %s", async (path) => {
+    afterCheck = () => (backendDown = true);
+    const { visible } = await visit(path);
+    expect(visible).toContain("We couldn&#x27;t load this page");
+    expect(visible).toContain("Something went wrong · Gibi Maps</title>");
   });
 
   it.each(["/nope", "/universities/Example-University/campuses/main", "/universities/a%2Fb/campuses/main"])(
