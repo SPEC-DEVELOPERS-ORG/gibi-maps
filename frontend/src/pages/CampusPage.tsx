@@ -21,7 +21,7 @@ export function CampusPage() {
       <section className="stack" aria-labelledby="campus-title">
         <p className="eyebrow">{campus.university.name}</p>
         <h1 id="campus-title">{campus.campus.name}</h1>
-        <SampleDataBanner dataClass={campus.dataClass} />
+        <SampleDataBanner dataClass={campus.campus.dataClass} />
       </section>
 
       {/* Search (GM-04) and the Leaflet map (GM-06) slot in here. */}

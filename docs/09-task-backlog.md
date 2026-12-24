@@ -1,5 +1,7 @@
 # 09 · Implementation task backlog
 
+> **Paths in this document predate the current layout.** Ownership and acceptance criteria still apply. Use the [path map](08-team-assignments.md#where-planned-paths-live-now) to find where each planned file goes.
+
 All tickets are planned. File paths below describe future deliverables. Start implementation after kickoff approval. Use the ticket ID in the branch and pull request, and keep one accountable owner per ticket. The team updates status and the PR link in its issue tracker once it is set up.
 
 ## Phase 1 · Foundation

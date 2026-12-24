@@ -1,24 +1,23 @@
-import { useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { useLoaderData, useRevalidator, type LoaderFunctionArgs } from "react-router";
 import type { UniversitySummary } from "@gibi-maps/shared";
 import { api } from "../lib/api.ts";
 
-interface Overview {
-  readonly apiOnline: boolean;
-  readonly universities: readonly UniversitySummary[];
-}
+/** `null` means the API could not be reached, which is not the same as empty. */
+type Overview = readonly UniversitySummary[] | null;
 
 export async function overviewLoader({ request }: LoaderFunctionArgs): Promise<Overview> {
   try {
-    const [, list] = await Promise.all([api.health(request.signal), api.listUniversities(request.signal)]);
-    return { apiOnline: true, universities: list.universities };
-  } catch {
-    return { apiOnline: false, universities: [] };
+    return (await api.listUniversities(request.signal)).universities;
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    console.error(error);
+    return null;
   }
 }
 
 export function OverviewPage() {
-  const { apiOnline, universities } = useLoaderData<typeof overviewLoader>();
-  const campusCount = universities.reduce((n, u) => n + u.campuses.length, 0);
+  const universities = useLoaderData<typeof overviewLoader>();
+  const { revalidate, state } = useRevalidator();
 
   return (
     <div className="stack-lg">
@@ -29,12 +28,30 @@ export function OverviewPage() {
         </p>
       </section>
 
+      {universities ? (
+        <PublishedCampuses universities={universities} />
+      ) : (
+        <section className="card stack" role="alert">
+          <h2 className="status--down">API unreachable</h2>
+          <p>Published campuses can't be shown until the backend responds.</p>
+          <button type="button" onClick={() => void revalidate()} disabled={state === "loading"}>
+            {state === "loading" ? "Checking…" : "Try again"}
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PublishedCampuses({ universities }: { universities: readonly UniversitySummary[] }) {
+  const campusCount = universities.reduce((n, u) => n + u.campuses.length, 0);
+
+  return (
+    <>
       <dl className="stats">
         <div className="card">
           <dt>API</dt>
-          <dd className={apiOnline ? "status status--ok" : "status status--down"}>
-            {apiOnline ? "Online" : "Unreachable"}
-          </dd>
+          <dd className="status--ok">Online</dd>
         </div>
         <div className="card">
           <dt>Universities</dt>
@@ -58,6 +75,7 @@ export function OverviewPage() {
                   <th scope="col">University</th>
                   <th scope="col">Campus</th>
                   <th scope="col">Path</th>
+                  <th scope="col">Data</th>
                 </tr>
               </thead>
               <tbody>
@@ -71,6 +89,7 @@ export function OverviewPage() {
                           {u.slug}/{c.slug}
                         </code>
                       </td>
+                      <td>{c.dataClass === "SAMPLE" ? "Sample" : "Verified"}</td>
                     </tr>
                   )),
                 )}
@@ -79,6 +98,6 @@ export function OverviewPage() {
           </div>
         )}
       </section>
-    </div>
+    </>
   );
 }

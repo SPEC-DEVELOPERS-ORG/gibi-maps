@@ -1,7 +1,10 @@
 import type {
   CampusResponse,
   CampusSnapshot,
+  CampusSummary,
   DataClass,
+  Place,
+  PublicPlace,
   UniversitySummary,
 } from "@gibi-maps/shared";
 
@@ -30,6 +33,21 @@ export interface RepositoryOptions {
   readonly allowSample: boolean;
 }
 
+/**
+ * Copies the public fields one by one. An allowlist, so a field added to the
+ * stored record later stays private until someone deliberately exposes it.
+ */
+function toPublicPlace(place: Place): PublicPlace {
+  return {
+    placeId: place.placeId,
+    slug: place.slug,
+    name: place.name,
+    categoryKey: place.categoryKey,
+    ...(place.description === undefined ? {} : { description: place.description }),
+    geometry: place.geometry,
+  };
+}
+
 export function createInMemoryRepository(
   releases: readonly LiveRelease[],
   { allowSample }: RepositoryOptions,
@@ -38,10 +56,14 @@ export function createInMemoryRepository(
 
   return {
     async listPublishedUniversities() {
-      const bySlug = new Map<string, { name: string; campuses: { slug: string; name: string }[] }>();
+      const bySlug = new Map<string, { name: string; campuses: CampusSummary[] }>();
       for (const release of visible) {
         const entry = bySlug.get(release.universitySlug) ?? { name: release.universityName, campuses: [] };
-        entry.campuses.push({ slug: release.campusSlug, name: release.snapshot.campusName });
+        entry.campuses.push({
+          slug: release.campusSlug,
+          name: release.snapshot.campusName,
+          dataClass: release.dataClass,
+        });
         bySlug.set(release.universitySlug, entry);
       }
       return [...bySlug]
@@ -62,12 +84,10 @@ export function createInMemoryRepository(
       const { campusName, viewport, categories, places } = release.snapshot;
       return {
         university: { slug: release.universitySlug, name: release.universityName },
-        campus: { slug: release.campusSlug, name: campusName },
-        dataClass: release.dataClass,
+        campus: { slug: release.campusSlug, name: campusName, dataClass: release.dataClass },
         viewport,
         categories,
-        // Aliases stay server-side; they are only used for search.
-        places: places.map(({ aliases: _aliases, ...place }) => place),
+        places: places.map(toPublicPlace),
       };
     },
   };

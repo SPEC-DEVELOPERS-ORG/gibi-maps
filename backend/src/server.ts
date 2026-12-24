@@ -11,6 +11,15 @@ const repository = createInMemoryRepository(sampleReleases, {
   allowSample: config.appEnv !== "production",
 });
 
-createApp({ repository, corsOrigins: config.corsOrigins }).listen(config.port, () => {
+const app = createApp({ repository, corsOrigins: config.corsOrigins });
+
+// Express 5 also calls this callback when listening fails, passing the error.
+const server = app.listen(config.port, (error) => {
+  if (error) throw error;
   console.log(`backend listening on http://localhost:${config.port} (${config.appEnv})`);
 });
+
+// Let in-flight requests finish when the host stops or redeploys the process.
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => server.close());
+}

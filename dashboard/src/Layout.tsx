@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import { Link, Outlet } from "react-router";
 
-export function Layout() {
+export function Layout({ children }: { children?: ReactNode }) {
   return (
     <>
       <a className="skip-link" href="#main">
@@ -14,7 +15,7 @@ export function Layout() {
         </div>
       </header>
       <main id="main" className="container site-main" tabIndex={-1}>
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </>
   );

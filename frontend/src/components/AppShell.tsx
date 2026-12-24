@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigation } from "react-router";
 
-export function AppShell({ error }: { error?: ReactNode }) {
+/** Page chrome. Shows the matched route unless given `children` to show instead. */
+export function AppShell({ children }: { children?: ReactNode }) {
   const navigation = useNavigation();
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
@@ -37,7 +38,7 @@ export function AppShell({ error }: { error?: ReactNode }) {
         </div>
       </header>
       <main id="main" ref={main} className="container site-main" tabIndex={-1}>
-        {error ?? <Outlet />}
+        {children ?? <Outlet />}
       </main>
       <footer className="site-footer">
         <div className="container">

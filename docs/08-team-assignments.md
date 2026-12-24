@@ -10,7 +10,32 @@ These are planned assignments for one Next.js App Router application. Paths are 
 | **Mekdes** | Campus search and filtering. Plain GET form, validation messages, and pure matching tests. | `GM-04` · Build the filter form using sample categories. | Abdisa reviews and pairs on the first filter test. |
 | **Abdisa** | Main reviewer. Scope and shared interfaces, app setup, cross-feature acceptance, and release readiness. | `GM-01` · Set up the app and give each developer a working starting point. | Salahadin reviews Abdisa’s code PRs. |
 
+## Where planned paths live now
+
+The repository has separate `backend/`, `frontend/`, and `dashboard/` apps, so the `src/...` paths in the planning documents map as follows. Owners are unchanged. Folders marked *new* are created by their ticket.
+
+| Planned path | Current path | Owner |
+| --- | --- | --- |
+| `src/app/page.tsx` | `frontend/src/pages/HomePage.tsx` | Edom |
+| `src/app/universities/.../[campusSlug]/page.tsx` | `frontend/src/pages/CampusPage.tsx` | Edom |
+| `src/app/universities/.../[placeSlug]/page.tsx` | `frontend/src/pages/PlacePage.tsx` (*new*) and a route in `frontend/src/router.tsx` | Edom |
+| `src/app/not-found.tsx` | `frontend/src/pages/NotFoundPage.tsx` | Edom |
+| `src/features/directory/` | `frontend/src/components/` | Edom |
+| `src/features/map/` | `frontend/src/features/map/` (*new*) | Yanet |
+| `src/features/search/CampusFilters.tsx` | `frontend/src/features/search/CampusFilters.tsx` (*new*) | Mekdes |
+| `src/features/search/filter-places.ts` | Backend, since search aliases never leave the server: `backend/src/search/filter-places.ts` (*new*) | Mekdes, with Salahadin for the route |
+| `src/lib/campus-types.ts` | `shared/src/campus-types.ts` | Abdisa |
+| `src/app/layout.tsx`, `src/app/globals.css` | `frontend/src/components/AppShell.tsx`, `shared/styles/base.css` | Abdisa |
+| `src/app/healthz/` | `backend/src/app.ts` | Abdisa |
+| `src/server/`, `db/migrations/`, `scripts/campus/` | `backend/src/`, `backend/db/migrations/` (*new*), `backend/scripts/campus/` (*new*) | Salahadin |
+| `tests/unit/`, `tests/integration/` | `test/` inside the app being tested | Owner of the code |
+| `tests/e2e/` | `e2e/` (*new*) | Abdisa |
+
+`dashboard/` has no owner or ticket in this plan yet.
+
 ## Where each person works
+
+The paths below are the planned ones. Translate them with the table above.
 
 | Owner | Primary file area | Handoff |
 | --- | --- | --- |

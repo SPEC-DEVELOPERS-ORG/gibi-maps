@@ -63,6 +63,8 @@ export interface UniversitySummary {
 export interface CampusSummary {
   readonly slug: string;
   readonly name: string;
+  /** Lets every page that names a campus label SAMPLE data. */
+  readonly dataClass: DataClass;
 }
 
 /** A place as the public API returns it. Aliases stay on the server for search. */
@@ -77,7 +79,6 @@ export interface UniversityListResponse {
 export interface CampusResponse {
   readonly university: { readonly slug: string; readonly name: string };
   readonly campus: CampusSummary;
-  readonly dataClass: DataClass;
   readonly viewport: Viewport;
   readonly categories: readonly Category[];
   readonly places: readonly PublicPlace[];

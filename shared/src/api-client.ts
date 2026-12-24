@@ -8,6 +8,9 @@ export class ApiNotFoundError extends Error {
   }
 }
 
+/** Give up on a silent server so the visitor gets an error page and a retry. */
+const DEFAULT_TIMEOUT_MS = 10_000;
+
 export interface ApiClient {
   listUniversities(signal?: AbortSignal): Promise<UniversityListResponse>;
   getCampus(universitySlug: string, campusSlug: string, signal?: AbortSignal): Promise<CampusResponse>;
@@ -18,14 +21,21 @@ export interface ApiClient {
  * Typed client for the shared backend. `baseUrl` comes from each app's
  * `VITE_API_URL`, so frontend and dashboard always talk to the same API.
  */
-export function createApiClient(baseUrl: string | undefined): ApiClient {
+export function createApiClient(
+  baseUrl: string | undefined,
+  { timeoutMs = DEFAULT_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): ApiClient {
   if (!baseUrl) {
     throw new Error("VITE_API_URL is not set. Copy .env.example to .env.local.");
   }
   const root = baseUrl.replace(/\/+$/, "");
 
   async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-    const res = await fetch(`${root}${path}`, { signal, headers: { Accept: "application/json" } });
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const res = await fetch(`${root}${path}`, {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      headers: { Accept: "application/json" },
+    });
     if (res.status === 404) throw new ApiNotFoundError();
     if (!res.ok) throw new Error(`API request failed with status ${res.status}`);
     return (await res.json()) as T;

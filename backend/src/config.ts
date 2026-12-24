@@ -10,9 +10,11 @@ const APP_ENVS: readonly AppEnv[] = ["local", "staging", "production"];
 
 /** Reads and validates settings once at startup. Fails fast on bad values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const appEnv = (env.APP_ENV ?? "local") as AppEnv;
-  if (!APP_ENVS.includes(appEnv)) {
-    throw new Error(`APP_ENV must be one of ${APP_ENVS.join(", ")}`);
+  // No default on purpose: a server that forgot APP_ENV must not start, because
+  // guessing "local" would serve SAMPLE data as if it were real.
+  const appEnv = APP_ENVS.find((name) => name === env.APP_ENV);
+  if (!appEnv) {
+    throw new Error(`APP_ENV must be set to one of ${APP_ENVS.join(", ")} (see backend/.env.example)`);
   }
 
   const port = Number(env.PORT ?? 4000);
@@ -24,8 +26,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
-  if (appEnv === "production" && corsOrigins.length === 0) {
-    throw new Error("CORS_ORIGINS is required in production");
+  if (appEnv !== "local" && corsOrigins.length === 0) {
+    throw new Error(`CORS_ORIGINS is required in ${appEnv}`);
   }
 
   return { appEnv, port, corsOrigins };

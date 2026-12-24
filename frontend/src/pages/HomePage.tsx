@@ -1,5 +1,6 @@
 import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { campusPath } from "@gibi-maps/shared";
+import { SampleDataBanner } from "../components/SampleDataBanner.tsx";
 import { api } from "../lib/api.ts";
 import { useDocumentTitle } from "../lib/use-document-title.ts";
 
@@ -9,6 +10,7 @@ export function homeLoader({ request }: LoaderFunctionArgs) {
 
 export function HomePage() {
   const { universities } = useLoaderData<typeof homeLoader>();
+  const hasSample = universities.some((u) => u.campuses.some((c) => c.dataClass === "SAMPLE"));
   useDocumentTitle("");
 
   return (
@@ -16,6 +18,7 @@ export function HomePage() {
       <section className="stack" aria-labelledby="home-title">
         <h1 id="home-title">Find your way around campus</h1>
         <p className="lede">Choose your university and campus to search for buildings, offices, and services.</p>
+        <SampleDataBanner dataClass={hasSample ? "SAMPLE" : "VERIFIED"} />
       </section>
 
       {universities.length === 0 ? (

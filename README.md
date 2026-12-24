@@ -36,7 +36,7 @@ npm run dev:frontend    # http://localhost:5173
 npm run dev:dashboard   # http://localhost:5174
 ```
 
-Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all.
+Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The React apps refuse to build without `VITE_API_URL`.
 
 ## Scripts
 
@@ -44,11 +44,12 @@ Run from the repository root. Each one runs across every workspace.
 
 | Command | What it does |
 | --- | --- |
+| `npm run lint` | ESLint, including type-aware and React hooks rules |
 | `npm run typecheck` | TypeScript in all workspaces |
-| `npm test` | Vitest suites in `shared/` and `backend/` |
+| `npm test` | Vitest suites in every workspace |
 | `npm run build` | Production builds of `frontend/` and `dashboard/` |
 
-CI runs all three on every pull request to `staging` or `main`. CodeRabbit reviews pull requests using the path rules in [`.coderabbit.yaml`](.coderabbit.yaml).
+CI runs all four on every pull request to `staging` or `main`. CodeRabbit reviews pull requests using the path rules in [`.coderabbit.yaml`](.coderabbit.yaml).
 
 ## API
 
@@ -73,4 +74,4 @@ Responses are `Cache-Control: no-store`, so publication and withdrawal show up o
 - PostgreSQL schema, migrations, and publication commands (GM-02, GM-03, GM-09, GM-10)
 - Search and filters (GM-04), Leaflet map (GM-06), place detail pages (GM-08)
 - Sign-in and role-based access for `frontend/` and `dashboard/`. The roles are still to be decided. Until then the dashboard must not be deployed.
-- Linting and formatting config
+- An automatic formatter, and browser tests in CI

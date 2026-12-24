@@ -1,9 +1,5 @@
 /* Dashboard-only styles. Tokens and base styles come from @gibi-maps/shared. */
 
-.stack-lg > * + * {
-  margin-block-start: var(--space-8);
-}
-
 .badge {
   font-size: var(--font-size-sm);
   font-weight: 600;
@@ -59,4 +55,24 @@ td {
 
 tbody tr:last-child td {
   border-block-end: none;
+}
+
+.stats + .stack {
+  margin-block-start: var(--space-8);
+}
+
+button {
+  min-height: var(--tap-target);
+  padding-inline: var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.7;
+  cursor: default;
 }

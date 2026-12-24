@@ -1,5 +1,7 @@
 # 03 · Web and data contracts
 
+> **Paths in this document predate the current layout.** Ownership and acceptance criteria still apply. Use the [path map](08-team-assignments.md#where-planned-paths-live-now) to find where each planned file goes.
+
 These are proposed implementation contracts for the requirements and architecture. App Router pages render the public HTML. The map component receives public props derived from the same release and results as the accompanying text and list. The health check uses a Route Handler.
 
 ## Public routes

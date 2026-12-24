@@ -4,10 +4,6 @@
   margin-block-start: var(--space-2);
 }
 
-.stack-lg > * + * {
-  margin-block-start: var(--space-8);
-}
-
 .eyebrow {
   font-size: var(--font-size-sm);
   font-weight: 600;

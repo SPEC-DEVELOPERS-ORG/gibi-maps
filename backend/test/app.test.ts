@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createInMemoryRepository } from "../src/data/campus-repository.ts";
 import { sampleReleases } from "../src/data/sample-campuses.ts";
@@ -52,6 +52,45 @@ describe("public API", () => {
     const res = await request(app).get(path);
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe("not_found");
+  });
+
+  it("returns 400, not 500, for malformed URL encoding", async () => {
+    const res = await request(app).get("/api/universities/%E0%A4%A/campuses/main");
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("bad_request");
+  });
+
+  it("sends only allowlisted place fields, even if the record gains a private one", async () => {
+    const [release] = sampleReleases;
+    const [place] = release!.snapshot.places;
+    const leaky = { ...place!, evidenceRef: "restricted" };
+    const leakyApp = createApp({
+      repository: createInMemoryRepository(
+        [{ ...release!, snapshot: { ...release!.snapshot, places: [leaky] } }],
+        { allowSample: true },
+      ),
+      corsOrigins: [],
+    });
+    const res = await request(leakyApp).get("/api/universities/example-university/campuses/main");
+    expect(Object.keys(res.body.places[0]).sort()).toEqual(
+      ["categoryKey", "description", "geometry", "name", "placeId", "slug"],
+    );
+  });
+
+  it("hides internal details when the repository fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = createApp({
+      repository: {
+        listPublishedUniversities: () => Promise.reject(new Error("password=hunter2")),
+        findPublishedCampus: () => Promise.resolve(null),
+      },
+      corsOrigins: [],
+    });
+    const res = await request(broken).get("/api/universities");
+    expect(res.status).toBe(500);
+    expect(res.text).not.toContain("hunter2");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it("allows only configured browser origins", async () => {

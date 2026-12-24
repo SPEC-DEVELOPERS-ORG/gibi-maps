@@ -150,6 +150,10 @@ a:hover {
   margin-block-start: var(--space-4);
 }
 
+.stack-lg > * + * {
+  margin-block-start: var(--space-8);
+}
+
 .lede {
   font-size: var(--font-size-lg);
   color: var(--color-text-muted);

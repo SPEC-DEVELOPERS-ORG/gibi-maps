@@ -8,11 +8,11 @@ The repository is an npm workspace with `backend/` (Express API), `frontend/` an
 
 ## Local workflow once the project is bootstrapped
 
-1. Clone the team repository and install the supported Git, Node.js, npm, and PostgreSQL versions from the foundation setup guide. React, TypeScript, and Next.js come from the locked project dependencies.
-2. Run `npm ci` after the lockfile is available. Start a dedicated local PostgreSQL database on the same major version as staging.
-3. Copy the checked-in configuration example to the ignored local environment file and fill in the local settings. Expect separate local database credentials for web reads and operator commands, plus optional imagery configuration. Keep secrets server-only, and keep production credentials and evidence out of developer machines and Git.
-4. Run the documented migration and sample data scripts. Start the Next.js development server with `npm run dev` once the foundation phase adds the script. Open the directory and confirm the sample banner. Try two fictional universities and reuse a campus and place slug across different scopes to see how URL resolution works.
-5. Run the type checks, production build, database-backed tests, and formatting checks used by CI. Before opening a PR, validate the affected route or operator workflow. For server and map changes, check which data crosses the client boundary.
+1. Clone the team repository and install Git, Node.js 24, and npm. Everything else comes from the locked project dependencies.
+2. Run `npm ci` from the repository root. PostgreSQL is needed once GM-02 lands.
+3. Copy each `.env.example` to its ignored local file, as shown in the [README](../README.md). Expect separate local database credentials for web reads and operator commands, plus optional imagery configuration. Keep secrets server-only, and keep production credentials and evidence out of developer machines and Git.
+4. Start `npm run dev:backend` and `npm run dev:frontend` in separate terminals. Open the directory and confirm the sample banner. Compare the `main` campus of both fictional universities to see how the same slug resolves in different scopes.
+5. Run what CI runs: `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. Before opening a PR, try the affected page or route. For API changes, check which fields reach the browser.
 
 ## First contribution
 
