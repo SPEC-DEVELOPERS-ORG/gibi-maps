@@ -14,6 +14,16 @@ The founding brief establishes a multi-university platform, JiT as the first dep
 
 The proposed first release supports public campus discovery, map and directory browsing, place search and details, and an operator-led publication workflow. Indoor maps, pathfinding and turn-by-turn directions, live location, offline map packs, public submissions, public accounts, and a self-service editing portal are deferred. The lead can revisit these based on launch needs and verified data availability.
 
+## Accounts and access
+
+Decided December 2026. This replaces the deferral of public accounts above. Sign-in is not built yet.
+
+| Who | Sign-in | Access |
+| --- | --- | --- |
+| Visitors and students | Never required | Every public campus page, search, and map in `frontend/` |
+| Students who choose to sign in | Optional | The same public pages. What an account adds is still to be decided, and no public feature may depend on it. |
+| Staff | Required | `dashboard/`, limited by role and enforced by `backend/` |
+
 ## MVP features and acceptance criteria
 
 | ID | Requirement | Acceptance criteria |

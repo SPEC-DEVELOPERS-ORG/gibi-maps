@@ -75,5 +75,5 @@ Responses are `Cache-Control: no-store`, so publication and withdrawal show up o
 
 - PostgreSQL schema, migrations, and publication commands (GM-02, GM-03, GM-09, GM-10)
 - Search and filters (GM-04), Leaflet map (GM-06), place detail pages (GM-08)
-- Sign-in and role-based access for `frontend/` and `dashboard/`. The roles are still to be decided. Until then the dashboard must not be deployed.
+- Sign-in: required for staff in `dashboard/`, optional for students in `frontend/`, and never needed to use the maps ([decision](docs/01-requirements.md#accounts-and-access)). Until staff sign-in exists, the dashboard must not be deployed.
 - An automatic formatter, and browser tests in CI
