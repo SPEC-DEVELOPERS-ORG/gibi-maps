@@ -4,15 +4,15 @@
 
 Read the [requirements](01-requirements.md), then follow the campus request path in the [architecture](02-architecture.md). Review [geographic data and publication](04-geographic-data.md) before handling any map data. Learn how to trace one requirement from its acceptance criterion to a planned test in the [verification plan](07-verification.md).
 
-The repository is at the documentation stage. The delivery plan schedules project setup for the foundation phase after implementation is authorized. Exact commands and dependency pins will be recorded with that setup. Start with the App Router distinction between Server Components, which can read the database through server-only modules, and Client Components, which run browser interactivity such as the Leaflet map. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
+The repository is an npm workspace with `backend/` (Express API), `frontend/` (Next.js), `dashboard/` (React with Vite), and `shared/` (types and the API client). The [README](../README.md) lists setup commands and scripts. Start by tracing one request: `frontend/src/proxy.ts` checks the campus exists, a page in `frontend/src/app/` loads it through `frontend/src/lib/api.ts`, and a backend route reads it from the campus repository. Then learn the difference between Server Components, which render the page as HTML, and Client Components, which run in the browser, such as the Leaflet map. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
 
 ## Local workflow once the project is bootstrapped
 
-1. Clone the team repository and install the supported Git, Node.js, npm, and PostgreSQL versions from the foundation setup guide. React, TypeScript, and Next.js come from the locked project dependencies.
-2. Run `npm ci` after the lockfile is available. Start a dedicated local PostgreSQL database on the same major version as staging.
-3. Copy the checked-in configuration example to the ignored local environment file and fill in the local settings. Expect separate local database credentials for web reads and operator commands, plus optional imagery configuration. Keep secrets server-only, and keep production credentials and evidence out of developer machines and Git.
-4. Run the documented migration and sample data scripts. Start the Next.js development server with `npm run dev` once the foundation phase adds the script. Open the directory and confirm the sample banner. Try two fictional universities and reuse a campus and place slug across different scopes to see how URL resolution works.
-5. Run the type checks, production build, database-backed tests, and formatting checks used by CI. Before opening a PR, validate the affected route or operator workflow. For server and map changes, check which data crosses the client boundary.
+1. Clone the team repository and install Git, Node.js 24, and npm. Everything else comes from the locked project dependencies.
+2. Run `npm ci` from the repository root. PostgreSQL is needed once GM-02 lands.
+3. Copy each `.env.example` to its ignored local file, as shown in the [README](../README.md). Only `backend/` will hold database credentials, with separate ones for public reads and operator commands. `frontend/` and `dashboard/` need just the backend address. Keep secrets server-only, and keep production credentials and evidence out of developer machines and Git.
+4. Start `npm run dev:backend` and `npm run dev:frontend` in separate terminals. Open the directory and confirm the sample banner. Compare the `main` campus of both fictional universities to see how the same slug resolves in different scopes.
+5. Run what CI runs: `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. Before opening a PR, try the affected page or route. For API changes, check which fields reach the browser.
 
 ## First contribution
 

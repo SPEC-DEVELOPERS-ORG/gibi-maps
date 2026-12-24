@@ -1,5 +1,7 @@
 # 05 · Delivery plan
 
+> **Paths in this document predate the current layout.** Ownership and acceptance criteria still apply. Use the [path map](08-team-assignments.md#where-planned-paths-live-now) to find where each planned file goes.
+
 The phases below specify dependencies and exit conditions. Set dates after kickoff, once campus data access and team availability are known. Geographic verification can run alongside development with synthetic data.
 
 ## Five-person team
