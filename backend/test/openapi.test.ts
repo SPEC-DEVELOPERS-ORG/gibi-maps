@@ -30,6 +30,7 @@ describe("API documentation", () => {
     ["/healthz", 200, "Health"],
     ["/api/universities", 200, "UniversityList"],
     ...sampleReleases.map((r) => [`/api/universities/${r.universitySlug}/campuses/${r.campusSlug}`, 200, "Campus"] as const),
+    ["/api/universities/example-university/campuses/main/places/library", 200, "PlaceDetail"],
     ["/api/universities/unknown/campuses/main", 404, "ApiError"],
     ["/api/universities/%E0%A4%A/campuses/main", 400, "ApiError"],
   ] as const)("describes the real response of %s", async (path, status, schema) => {

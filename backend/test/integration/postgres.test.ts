@@ -1,0 +1,245 @@
+import { randomUUID } from "node:crypto";
+import { Client, Pool } from "pg";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { CampusSnapshot, DataClass } from "@gibi-maps/shared";
+import { migrate } from "../../scripts/migrate.ts";
+import { createApp } from "../../src/app.ts";
+import { createInMemoryRepository, type LiveRelease } from "../../src/data/campus-repository.ts";
+import { createPool, createPostgresRepository } from "../../src/data/postgres-repository.ts";
+import { sampleReleases } from "../../src/data/sample-campuses.ts";
+
+/*
+ * Runs against a real PostgreSQL server in a database made for this run.
+ * CI must never skip it silently, so a missing server is an error there.
+ */
+const serverUrl = process.env.TEST_DATABASE_URL;
+if (!serverUrl && process.env.CI) throw new Error("TEST_DATABASE_URL is required in CI");
+
+describe.skipIf(!serverUrl)("PostgreSQL", () => {
+  const database = `gibi_test_${randomUUID().replaceAll("-", "")}`;
+  let server: Client;
+  let owner: Pool;
+  /** Pools that act as the roles used in production, with only their rights. */
+  let web: Pool;
+  let operator: Pool;
+
+  beforeAll(async () => {
+    server = new Client({ connectionString: serverUrl });
+    await server.connect();
+    await server.query(`CREATE DATABASE ${database}`);
+    const url = new URL(serverUrl!);
+    url.pathname = `/${database}`;
+    const as = (role: string) => {
+      const roleUrl = new URL(url);
+      roleUrl.searchParams.set("options", `-c role=${role}`);
+      return createPool(roleUrl.href);
+    };
+    await migrate(url.href, () => {});
+    // Running again must change nothing.
+    await migrate(url.href, () => {});
+    owner = createPool(url.href);
+    web = as("gibi_web");
+    operator = as("gibi_operator");
+  }, 30_000);
+
+  afterAll(async () => {
+    await Promise.all([owner, web, operator].map((pool) => pool?.end()));
+    await server.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+    await server.end();
+  });
+
+  // The append-only triggers block TRUNCATE, so they are off for cleaning only.
+  beforeEach(async () => {
+    await owner.query(`
+      BEGIN;
+      SET LOCAL session_replication_role = replica;
+      TRUNCATE universities, campuses, campus_releases, steward_approvals, publication_events;
+      COMMIT`);
+  });
+
+  let digests = 0;
+  const nextDigest = () => (++digests).toString(16).padStart(64, "0");
+
+  async function id(sql: string, values: unknown[]) {
+    const { rows } = await operator.query<{ id: string }>(`${sql} RETURNING id`, values);
+    return rows[0]!.id;
+  }
+  const addUniversity = (slug: string, name = slug) =>
+    id("INSERT INTO universities (slug, name) VALUES ($1, $2)", [slug, name]);
+  const addCampus = (universityId: string, slug: string) =>
+    id("INSERT INTO campuses (university_id, slug) VALUES ($1, $2)", [universityId, slug]);
+  const addRelease = (campusId: string, snapshot: object, dataClass: DataClass = "SAMPLE", digest = nextDigest()) =>
+    id(
+      "INSERT INTO campus_releases (campus_id, schema_version, data_class, snapshot, artifact_digest) VALUES ($1, 1, $2, $3, $4)",
+      [campusId, dataClass, snapshot, digest],
+    );
+  const goLive = (campusId: string, releaseId: string | null) =>
+    operator.query("UPDATE campuses SET live_release_id = $2 WHERE id = $1", [campusId, releaseId]);
+
+  async function load(releases: readonly LiveRelease[]) {
+    const universities = new Map<string, string>();
+    for (const release of releases) {
+      const universityId =
+        universities.get(release.universitySlug) ?? (await addUniversity(release.universitySlug, release.universityName));
+      universities.set(release.universitySlug, universityId);
+      const campusId = await addCampus(universityId, release.campusSlug);
+      await goLive(campusId, await addRelease(campusId, release.snapshot, release.dataClass));
+    }
+  }
+
+  const snapshotNamed = (campusName: string): CampusSnapshot => ({ ...sampleReleases[0]!.snapshot, campusName });
+  const repository = (allowSample = true) => createPostgresRepository(web, { allowSample });
+
+  describe("published campuses", () => {
+    it("returns exactly what the in-memory repository returns", async () => {
+      await load(sampleReleases);
+      const memory = createInMemoryRepository(sampleReleases, { allowSample: true });
+      expect(await repository().listPublishedUniversities()).toEqual(await memory.listPublishedUniversities());
+      for (const { universitySlug, campusSlug } of sampleReleases) {
+        const campus = await repository().findPublishedCampus(universitySlug, campusSlug);
+        expect(campus).not.toBeNull();
+        expect(campus).toEqual(await memory.findPublishedCampus(universitySlug, campusSlug));
+      }
+    });
+
+    it("keeps reused campus and place slugs in their own scope through the API", async () => {
+      await load(sampleReleases);
+      const app = createApp({ repository: repository(), corsOrigins: [] });
+      const library = async (scope: string) =>
+        (await request(app).get(`/api/universities/${scope}/places/library`)).body.place.name as string;
+      expect(await library("example-university/campuses/main")).toBe("Central Library");
+      expect(await library("example-university/campuses/north")).toBe("North Campus Library");
+      expect(await library("sample-polytechnic/campuses/main")).toBe("Polytechnic Library");
+
+      // Exists, but on another campus and in another university.
+      const wrongScope = "/api/universities/sample-polytechnic/campuses/main/places/registrar";
+      expect((await request(app).get(wrongScope)).status).toBe(404);
+      expect((await request(app).get("/api/universities/sample-polytechnic/campuses/north")).status).toBe(404);
+    });
+
+    it("hides unpublished campuses and drafts, and shows each change at once", async () => {
+      const campusId = await addCampus(await addUniversity("uni"), "main");
+      const first = await addRelease(campusId, snapshotNamed("First"));
+      expect(await repository().listPublishedUniversities()).toEqual([]);
+      expect(await repository().findPublishedCampus("uni", "main")).toBeNull();
+
+      await goLive(campusId, first);
+      const second = await addRelease(campusId, snapshotNamed("Second"));
+      expect((await repository().findPublishedCampus("uni", "main"))?.campus.name).toBe("First");
+
+      await goLive(campusId, second);
+      expect((await repository().findPublishedCampus("uni", "main"))?.campus.name).toBe("Second");
+
+      await goLive(campusId, null);
+      expect(await repository().findPublishedCampus("uni", "main")).toBeNull();
+      expect(await repository().listPublishedUniversities()).toEqual([]);
+    });
+
+    it("never returns SAMPLE data in production", async () => {
+      const universityId = await addUniversity("uni");
+      const sample = await addCampus(universityId, "sample");
+      const real = await addCampus(universityId, "real");
+      await goLive(sample, await addRelease(sample, snapshotNamed("Sample")));
+      await goLive(real, await addRelease(real, snapshotNamed("Real"), "VERIFIED"));
+
+      const production = repository(false);
+      expect(await production.findPublishedCampus("uni", "sample")).toBeNull();
+      const [university] = await production.listPublishedUniversities();
+      expect(university?.campuses.map((campus) => campus.name)).toEqual(["Real"]);
+    });
+
+    it("treats slugs as values, not SQL", async () => {
+      await load(sampleReleases);
+      expect(await repository().findPublishedCampus("' OR true --", "main")).toBeNull();
+    });
+  });
+
+  describe("rules enforced by the database", () => {
+    const code = (value: string) => expect.objectContaining({ code: value }) as Error;
+    const uniqueViolation = code("23505");
+    const foreignKeyViolation = code("23503");
+    const checkViolation = code("23514");
+    const appendOnly = code("23001");
+    const permissionDenied = code("42501");
+
+    it("allows a campus slug once per university", async () => {
+      const [a, b] = [await addUniversity("a"), await addUniversity("b")];
+      await addCampus(a, "main");
+      await addCampus(b, "main");
+      await expect(addCampus(a, "main")).rejects.toEqual(uniqueViolation);
+      await expect(addUniversity("a")).rejects.toEqual(uniqueViolation);
+    });
+
+    it.each(["Main", "main-", "north--campus", "a b", "", "main\n"])("rejects the slug %j", async (slug) => {
+      await expect(addUniversity(slug, "Name")).rejects.toEqual(checkViolation);
+    });
+
+    it("refuses to publish another campus's release", async () => {
+      const universityId = await addUniversity("uni");
+      const [a, b] = [await addCampus(universityId, "a"), await addCampus(universityId, "b")];
+      await expect(goLive(a, await addRelease(b, snapshotNamed("B")))).rejects.toEqual(foreignKeyViolation);
+    });
+
+    it("rejects malformed releases and repeated artifacts", async () => {
+      const campusId = await addCampus(await addUniversity("uni"), "main");
+      for (const bad of [{}, [], { campusName: "X" }, { campusName: "X", places: [] }, { places: [{}] }]) {
+        await expect(addRelease(campusId, JSON.stringify(bad) as unknown as object)).rejects.toEqual(checkViolation);
+      }
+      const digest = nextDigest();
+      await addRelease(campusId, snapshotNamed("X"), "SAMPLE", digest);
+      await expect(addRelease(campusId, snapshotNamed("X"), "SAMPLE", digest)).rejects.toEqual(uniqueViolation);
+    });
+
+    it("accepts an approval only for the exact artifact", async () => {
+      const campusId = await addCampus(await addUniversity("uni"), "main");
+      const digest = nextDigest();
+      const releaseId = await addRelease(campusId, snapshotNamed("X"), "VERIFIED", digest);
+      const approve = (approved: string) =>
+        operator.query(
+          "INSERT INTO steward_approvals (release_id, artifact_digest, reviewer, reviewer_authority, evidence_ref, approved_at) VALUES ($1, $2, 'S', 'Registrar', 'E-1', now())",
+          [releaseId, approved],
+        );
+      await expect(approve(nextDigest())).rejects.toEqual(foreignKeyViolation);
+      await approve(digest);
+    });
+
+    it("records only complete, same-campus events", async () => {
+      const universityId = await addUniversity("uni");
+      const [a, b] = [await addCampus(universityId, "a"), await addCampus(universityId, "b")];
+      const [releaseA, releaseB] = [await addRelease(a, snapshotNamed("A")), await addRelease(b, snapshotNamed("B"))];
+      const record = (action: string, previous: string | null, next: string | null, revoked: string | null = null) =>
+        operator.query(
+          "INSERT INTO publication_events (campus_id, action, previous_release_id, new_release_id, revoked_release_id, operator, reason) VALUES ($1, $2, $3, $4, $5, 'O', 'R')",
+          [a, action, previous, next, revoked],
+        );
+      await record("publish", null, releaseA);
+      await record("withdraw", releaseA, null);
+      await record("revoke", null, null, releaseA);
+      await expect(record("publish", null, releaseB)).rejects.toEqual(foreignKeyViolation);
+      await expect(record("publish", null, null)).rejects.toEqual(checkViolation);
+      await expect(record("withdraw", null, null)).rejects.toEqual(checkViolation);
+      await expect(record("revoke", releaseA, null)).rejects.toEqual(checkViolation);
+    });
+
+    it("keeps releases and history unchangeable, even for the owner", async () => {
+      for (const table of ["campus_releases", "steward_approvals", "publication_events"]) {
+        await expect(owner.query(`DELETE FROM ${table}`)).rejects.toEqual(appendOnly);
+        await expect(owner.query(`TRUNCATE ${table} CASCADE`)).rejects.toEqual(appendOnly);
+      }
+      await expect(owner.query("UPDATE campus_releases SET data_class = 'VERIFIED'")).rejects.toEqual(appendOnly);
+    });
+
+    it("gives the API role live data only", async () => {
+      for (const table of ["universities", "campuses", "campus_releases", "steward_approvals", "publication_events"]) {
+        await expect(web.query(`SELECT FROM ${table}`)).rejects.toEqual(permissionDenied);
+      }
+      await expect(web.query("CREATE TABLE t ()")).rejects.toEqual(permissionDenied);
+    });
+
+    it("does not let operators delete records or change slugs", async () => {
+      await expect(operator.query("DELETE FROM campuses")).rejects.toEqual(permissionDenied);
+      await expect(operator.query("UPDATE campuses SET slug = 'x'")).rejects.toEqual(permissionDenied);
+    });
+  });
+});

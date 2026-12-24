@@ -33,6 +33,13 @@ const slugParam = (name: string, example: string) => ({
   schema: slug(example),
 });
 
+/** Fields shared by campus and place responses. */
+const scope = {
+  university: object({ slug: slug("example-university"), name: text("Example University") }),
+  campus: { $ref: "#/components/schemas/CampusSummary" },
+  viewport: { $ref: "#/components/schemas/Viewport" },
+};
+
 export const openapi = {
   openapi: "3.1.0",
   info: {
@@ -74,19 +81,41 @@ export const openapi = {
         },
       },
     },
+    "/api/universities/{universitySlug}/campuses/{campusSlug}/places/{placeSlug}": {
+      get: {
+        tags: ["Campuses"],
+        operationId: "getPlace",
+        summary: "Get one place on a published campus",
+        parameters: [
+          slugParam("universitySlug", "example-university"),
+          slugParam("campusSlug", "main"),
+          slugParam("placeSlug", "library"),
+        ],
+        responses: {
+          200: json("PlaceDetail", "The place, its category, and its campus."),
+          400: badRequest,
+          404: json("ApiError", "The place is not in the campus's live release, or the campus is not published."),
+          429: rateLimited,
+          500: serverError,
+        },
+      },
+    },
     "/healthz": {
       get: {
         tags: ["Operations"],
         operationId: "getHealth",
-        summary: "Check that the API is running",
+        summary: "Check that the API can serve data",
         description: "Not rate limited.",
-        responses: { 200: json("Health", "The API is running.") },
+        responses: {
+          200: json("Health", "Published data can be read."),
+          503: json("Health", "The database cannot be reached."),
+        },
       },
     },
   },
   components: {
     schemas: {
-      Health: object({ status: { const: "ok" } }),
+      Health: object({ status: { type: "string", enum: ["ok", "unavailable"] } }),
       ApiError: object({
         error: object({
           code: { type: "string", enum: ["not_found", "bad_request", "rate_limited", "internal"] },
@@ -134,17 +163,17 @@ export const openapi = {
         },
         ["description"],
       ),
+      Viewport: {
+        type: "array",
+        items: { type: "number" },
+        minItems: 4,
+        maxItems: 4,
+        description: "Map area to show, as west, south, east, north.",
+        examples: [[0, 0, 0.012, 0.009]],
+      },
+      PlaceDetail: object({ ...scope, place: { $ref: "#/components/schemas/Place" }, category: { $ref: "#/components/schemas/Category" } }),
       Campus: object({
-        university: object({ slug: slug("example-university"), name: text("Example University") }),
-        campus: { $ref: "#/components/schemas/CampusSummary" },
-        viewport: {
-          type: "array",
-          items: { type: "number" },
-          minItems: 4,
-          maxItems: 4,
-          description: "Map area to show, as west, south, east, north.",
-          examples: [[0, 0, 0.012, 0.009]],
-        },
+        ...scope,
         categories: list("Category"),
         places: list("Place"),
       }),

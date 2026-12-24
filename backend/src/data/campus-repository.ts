@@ -10,16 +10,17 @@ import type {
 
 /**
  * Read access to published campus data. Routes depend on this interface only,
- * so GM-02 can swap the in-memory implementation for PostgreSQL without
- * touching them.
+ * so they work the same with PostgreSQL and with in-memory sample data.
  */
 export interface CampusRepository {
   listPublishedUniversities(): Promise<UniversitySummary[]>;
   /** Resolves university and campus together. `null` when unknown or unpublished. */
   findPublishedCampus(universitySlug: string, campusSlug: string): Promise<CampusResponse | null>;
+  /** Rejects when published data cannot be read. */
+  checkReady(): Promise<void>;
 }
 
-/** One live release, as the in-memory repository holds it. */
+/** One live release, as it is stored. */
 export interface LiveRelease {
   readonly universitySlug: string;
   readonly universityName: string;
@@ -44,6 +45,17 @@ function toPublicPlace(place: Place): PublicPlace {
     categoryKey: place.categoryKey,
     ...(place.description === undefined ? {} : { description: place.description }),
     geometry: place.geometry,
+  };
+}
+
+export function toCampusResponse(release: LiveRelease): CampusResponse {
+  const { campusName, viewport, categories, places } = release.snapshot;
+  return {
+    university: { slug: release.universitySlug, name: release.universityName },
+    campus: { slug: release.campusSlug, name: campusName, dataClass: release.dataClass },
+    viewport,
+    categories,
+    places: places.map(toPublicPlace),
   };
 }
 
@@ -78,16 +90,9 @@ export function createInMemoryRepository(
       const release = visible.find(
         (r) => r.universitySlug === universitySlug && r.campusSlug === campusSlug,
       );
-      if (!release) return null;
-
-      const { campusName, viewport, categories, places } = release.snapshot;
-      return {
-        university: { slug: release.universitySlug, name: release.universityName },
-        campus: { slug: release.campusSlug, name: campusName, dataClass: release.dataClass },
-        viewport,
-        categories,
-        places: places.map(toPublicPlace),
-      };
+      return release ? toCampusResponse(release) : null;
     },
+
+    async checkReady() {},
   };
 }

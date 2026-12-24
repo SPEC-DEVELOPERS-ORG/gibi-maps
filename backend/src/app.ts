@@ -32,8 +32,15 @@ export function createApp({
   app.use(helmet());
   app.use(cors({ origin: [...corsOrigins], methods: ["GET"] }));
 
-  app.get("/healthz", (_req, res) => {
-    res.set("Cache-Control", "no-store").json({ status: "ok" });
+  app.get("/healthz", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      await repository.checkReady();
+      res.json({ status: "ok" });
+    } catch (error) {
+      console.error(error);
+      res.status(503).json({ status: "unavailable" });
+    }
   });
 
   // After the health check, so monitoring is never rate limited, and after CORS,

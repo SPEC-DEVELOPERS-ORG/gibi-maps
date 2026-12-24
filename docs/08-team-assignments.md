@@ -23,7 +23,8 @@ The repository has separate `backend/`, `frontend/`, and `dashboard/` apps, so t
 | `src/app/globals.css` | `shared/styles/base.css` for both apps, `frontend/src/app/app.css` for the frontend | Abdisa |
 | `src/lib/campus-types.ts` | `shared/src/campus-types.ts` | Abdisa |
 | `src/app/healthz/` | `backend/src/app.ts` | Abdisa |
-| `src/server/` | `backend/src/` | Salahadin |
+| `src/server/db.ts`, `campus-registry.ts`, `place-directory.ts` | `backend/src/data/postgres-repository.ts` | Salahadin |
+| Other `src/server/` files | `backend/src/` | Salahadin |
 | `db/migrations/`, `scripts/campus/` | `backend/db/migrations/`, `backend/scripts/campus/` (*new*) | Salahadin |
 | `tests/unit/`, `tests/integration/` | `test/` inside the app being tested | Owner of the code |
 | `tests/e2e/` | `e2e/` (*new*) | Abdisa |

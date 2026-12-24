@@ -4,6 +4,8 @@ export interface Config {
   readonly appEnv: AppEnv;
   readonly port: number;
   readonly corsOrigins: readonly string[];
+  /** Unset only in local development, which then serves sample data from memory. */
+  readonly databaseUrl: string | undefined;
   /** Number of proxies, such as a load balancer, in front of this server. */
   readonly trustProxyHops: number;
   /** Secret that identifies the frontend server. See `security.ts`. */
@@ -45,5 +47,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`FRONTEND_API_KEY must have at least 32 characters in ${appEnv}`);
   }
 
-  return { appEnv, port, corsOrigins, trustProxyHops, frontendApiKey };
+  const databaseUrl = env.DATABASE_URL || undefined;
+  if (appEnv !== "local" && !databaseUrl) {
+    throw new Error(`DATABASE_URL is required in ${appEnv}`);
+  }
+
+  return { appEnv, port, corsOrigins, databaseUrl, trustProxyHops, frontendApiKey };
 }

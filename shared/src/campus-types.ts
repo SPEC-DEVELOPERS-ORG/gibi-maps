@@ -88,6 +88,12 @@ export interface CampusResponse {
   readonly places: readonly PublicPlace[];
 }
 
+/** `GET /api/universities/:universitySlug/campuses/:campusSlug/places/:placeSlug` */
+export interface PlaceResponse extends Pick<CampusResponse, "university" | "campus" | "viewport"> {
+  readonly place: PublicPlace;
+  readonly category: Category;
+}
+
 /** Error body for every non-2xx API response. Never carries internal details. */
 export interface ApiError {
   readonly error: { readonly code: "not_found" | "bad_request" | "rate_limited" | "internal"; readonly message: string };

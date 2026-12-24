@@ -11,7 +11,8 @@ One shared backend, two apps, and a small shared package, managed as npm workspa
 ```
 backend/     Express 5 API on Node.js 24. The only backend, used by both apps.
   src/routes/    HTTP routes (public, read-only for now)
-  src/data/      Campus repository: in-memory SAMPLE data until PostgreSQL (GM-02)
+  src/data/      Campus repository: PostgreSQL, or sample data in memory
+  db/migrations/ Database schema, one numbered SQL file per change
 frontend/    Next.js app for students, staff, and visitors, rendered on the server
   src/app/       Pages: keep them thin
   src/features/  Page sections, one folder per feature (directory, map, search)
@@ -37,7 +38,27 @@ npm run dev:frontend    # http://localhost:3000
 npm run dev:dashboard   # http://localhost:5174
 ```
 
-Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The frontend refuses to start without `API_URL` and `FRONTEND_API_KEY`, and the dashboard refuses to build without `VITE_API_URL`.
+You do not need a database to start: without `DATABASE_URL`, the local backend serves fictional sample campuses from memory. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The frontend refuses to start without `API_URL` and `FRONTEND_API_KEY`, and the dashboard refuses to build without `VITE_API_URL`.
+
+## Database
+
+Only needed when you work on the backend's data. Use PostgreSQL 16 or newer.
+
+```bash
+createdb gibi_maps
+# In backend/.env, set MIGRATION_DATABASE_URL to your own (owner) login, then:
+npm run db:migrate -w backend
+psql gibi_maps -c "ALTER ROLE gibi_web LOGIN PASSWORD 'change-me'"
+# In backend/.env, set DATABASE_URL to the gibi_web login and restart the backend.
+```
+
+The site is empty until a release is published. Loading sample releases comes with GM-03.
+
+- **`gibi_web`** is the API's login. It can read the `live_campuses` view and nothing else, so drafts, approvals, and history cannot leak through the API.
+- **`gibi_operator`** adds records and changes which release is live. It cannot delete anything. Give each operator a personal login: `CREATE ROLE name LOGIN PASSWORD '...' IN ROLE gibi_operator`.
+- **Never edit a migration that has been merged.** Add the next numbered file.
+
+To run the database tests, set `TEST_DATABASE_URL` to a server where you may create databases. They use a temporary database and are skipped without it. CI always runs them.
 
 ## Scripts
 
@@ -48,6 +69,7 @@ Run from the repository root. Each one runs across every workspace.
 | `npm run lint` | ESLint, including type-aware and React hooks rules |
 | `npm run typecheck` | TypeScript in all workspaces |
 | `npm test` | Vitest suites in every workspace. The frontend suite builds the app and checks its HTML without JavaScript. |
+| `npm run db:migrate -w backend` | Apply new database migrations |
 | `npm run build` | Production builds of `frontend/` and `dashboard/` |
 
 CI runs all four on every pull request to `staging` or `main`. CodeRabbit reviews pull requests using the path rules in [`.coderabbit.yaml`](.coderabbit.yaml).
@@ -60,9 +82,10 @@ When you add or change a route, update [`backend/src/openapi.ts`](backend/src/op
 
 | Request | Response |
 | --- | --- |
-| `GET /healthz` | `200 {"status":"ok"}` |
+| `GET /healthz` | `200` when published data can be read, `503` otherwise |
 | `GET /api/universities` | Universities with at least one published campus |
 | `GET /api/universities/:universitySlug/campuses/:campusSlug` | Campus, categories, and places. `404` if unknown or unpublished. |
+| `GET /api/universities/:universitySlug/campuses/:campusSlug/places/:placeSlug` | One place with its category. `404` if it is not in the live release. |
 
 Responses are `Cache-Control: no-store`, so publication and withdrawal show up on the next request. Shapes are typed in [`shared/src/campus-types.ts`](shared/src/campus-types.ts).
 
@@ -90,7 +113,7 @@ Before deploying, set `TRUST_PROXY_HOPS` to the number of proxies in front of th
 
 ## Not built yet
 
-- PostgreSQL schema, migrations, and publication commands (GM-02, GM-03, GM-09, GM-10)
+- Loading sample data into PostgreSQL, and publication commands (GM-03, GM-09, GM-10)
 - Search and filters (GM-04), Leaflet map (GM-06), place detail pages (GM-08)
 - Sign-in: required for staff in `dashboard/`, optional for students in `frontend/`, and never needed to use the maps ([decision](docs/01-requirements.md#accounts-and-access)). Until staff sign-in exists, the dashboard must not be deployed.
 - An automatic formatter, and browser tests in CI

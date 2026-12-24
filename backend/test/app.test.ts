@@ -38,6 +38,14 @@ describe("public API", () => {
     expect(b.body.places.map((p: { name: string }) => p.name)).not.toContain("Central Library");
   });
 
+  it("returns a place with its category, scoped to one campus", async () => {
+    const main = await request(app).get("/api/universities/example-university/campuses/main/places/library");
+    const north = await request(app).get("/api/universities/example-university/campuses/north/places/library");
+    expect(main.body.place.name).toBe("Central Library");
+    expect(main.body.category.label).toBe("Library");
+    expect(north.body.place.name).toBe("North Campus Library");
+  });
+
   it("never sends search aliases to the browser", async () => {
     const res = await request(app).get("/api/universities/example-university/campuses/main");
     for (const place of res.body.places) expect(place).not.toHaveProperty("aliases");
@@ -48,6 +56,8 @@ describe("public API", () => {
     "/api/universities/unknown/campuses/main",
     "/api/universities/Example-University/campuses/main",
     "/api/nope",
+    "/api/universities/example-university/campuses/main/places/workshop-hall",
+    "/api/universities/unknown/campuses/main/places/library",
   ])("returns a JSON 404 for %s", async (path) => {
     const res = await request(app).get(path);
     expect(res.status).toBe(404);
@@ -89,13 +99,17 @@ describe("public API", () => {
       repository: {
         listPublishedUniversities: () => Promise.reject(new Error("password=hunter2")),
         findPublishedCampus: () => Promise.resolve(null),
+        checkReady: () => Promise.reject(new Error("password=hunter2")),
       },
       corsOrigins: [],
     });
     const res = await request(broken).get("/api/universities");
     expect(res.status).toBe(500);
     expect(res.text).not.toContain("hunter2");
-    expect(log).toHaveBeenCalledOnce();
+    const health = await request(broken).get("/healthz");
+    expect(health.status).toBe(503);
+    expect(health.body).toEqual({ status: "unavailable" });
+    expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
   });
 
