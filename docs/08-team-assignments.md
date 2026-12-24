@@ -16,18 +16,15 @@ The repository has separate `backend/`, `frontend/`, and `dashboard/` apps, so t
 
 | Planned path | Current path | Owner |
 | --- | --- | --- |
-| `src/app/page.tsx` | `frontend/src/pages/HomePage.tsx` | Edom |
-| `src/app/universities/.../[campusSlug]/page.tsx` | `frontend/src/pages/CampusPage.tsx` | Edom |
-| `src/app/universities/.../[placeSlug]/page.tsx` | `frontend/src/pages/PlacePage.tsx` (*new*) and a route in `frontend/src/router.tsx` | Edom |
-| `src/app/not-found.tsx` | `frontend/src/pages/NotFoundPage.tsx` | Edom |
-| `src/features/directory/` | `frontend/src/components/` | Edom |
-| `src/features/map/` | `frontend/src/features/map/` (*new*) | Yanet |
-| `src/features/search/CampusFilters.tsx` | `frontend/src/features/search/CampusFilters.tsx` (*new*) | Mekdes |
-| `src/features/search/filter-places.ts` | Backend, since search aliases never leave the server: `backend/src/search/filter-places.ts` (*new*) | Mekdes, with Salahadin for the route |
+| `src/app/` pages | `frontend/src/app/`, same file names | Edom |
+| `src/features/directory/`, `map/`, `search/` | `frontend/src/features/`, same folder names | Edom, Yanet, Mekdes |
+| `src/features/search/filter-places.ts` | `backend/src/search/filter-places.ts` (*new*), because search aliases never leave the backend | Mekdes, with Salahadin for the route |
+| `src/app/layout.tsx` | `frontend/src/app/layout.tsx` | Abdisa |
+| `src/app/globals.css` | `shared/styles/base.css` for both apps, `frontend/src/app/app.css` for the frontend | Abdisa |
 | `src/lib/campus-types.ts` | `shared/src/campus-types.ts` | Abdisa |
-| `src/app/layout.tsx`, `src/app/globals.css` | `frontend/src/components/AppShell.tsx`, `shared/styles/base.css` | Abdisa |
 | `src/app/healthz/` | `backend/src/app.ts` | Abdisa |
-| `src/server/`, `db/migrations/`, `scripts/campus/` | `backend/src/`, `backend/db/migrations/` (*new*), `backend/scripts/campus/` (*new*) | Salahadin |
+| `src/server/` | `backend/src/` | Salahadin |
+| `db/migrations/`, `scripts/campus/` | `backend/db/migrations/`, `backend/scripts/campus/` (*new*) | Salahadin |
 | `tests/unit/`, `tests/integration/` | `test/` inside the app being tested | Owner of the code |
 | `tests/e2e/` | `e2e/` (*new*) | Abdisa |
 

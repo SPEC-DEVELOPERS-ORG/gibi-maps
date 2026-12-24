@@ -54,6 +54,12 @@ describe("public API", () => {
     expect(res.body.error.code).toBe("not_found");
   });
 
+  it("answers HEAD, which the frontend uses to check a page before rendering", async () => {
+    const found = await request(app).head("/api/universities/example-university/campuses/main");
+    const missing = await request(app).head("/api/universities/example-university/campuses/unknown");
+    expect([found.status, missing.status]).toEqual([200, 404]);
+  });
+
   it("returns 400, not 500, for malformed URL encoding", async () => {
     const res = await request(app).get("/api/universities/%E0%A4%A/campuses/main");
     expect(res.status).toBe(400);

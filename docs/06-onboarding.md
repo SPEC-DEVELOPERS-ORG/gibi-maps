@@ -4,7 +4,7 @@
 
 Read the [requirements](01-requirements.md), then follow the campus request path in the [architecture](02-architecture.md). Review [geographic data and publication](04-geographic-data.md) before handling any map data. Learn how to trace one requirement from its acceptance criterion to a planned test in the [verification plan](07-verification.md).
 
-The repository is an npm workspace with `backend/` (Express API), `frontend/` and `dashboard/` (React with Vite), and `shared/` (types and the API client). The [README](../README.md) lists the pinned versions, setup commands, and scripts. Start by tracing one request: a frontend page loader calls the shared API client, which calls a backend route, which reads through the campus repository.
+The repository is an npm workspace with `backend/` (Express API), `frontend/` (Next.js), `dashboard/` (React with Vite), and `shared/` (types and the API client). The [README](../README.md) lists setup commands and scripts. Start by tracing one request: `frontend/src/proxy.ts` checks the campus exists, a page in `frontend/src/app/` loads it through `frontend/src/lib/api.ts`, and a backend route reads it from the campus repository. Then learn the difference between Server Components, which render the page as HTML, and Client Components, which run in the browser, such as the Leaflet map. [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
 
 ## Local workflow once the project is bootstrapped
 

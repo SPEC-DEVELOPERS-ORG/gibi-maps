@@ -18,6 +18,9 @@ jobs:
     name: Lint, types, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      VITE_API_URL: https://api.example.invalid
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +34,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-        env:
-          VITE_API_URL: https://api.example.invalid
 
       # GM-02 adds a PostgreSQL service and the backend integration suite.

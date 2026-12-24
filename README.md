@@ -6,21 +6,22 @@ Product and engineering plans live in [`docs/`](docs). Start with the [requireme
 
 ## Layout
 
-One shared backend, two React apps, and a small shared package, managed as npm workspaces:
+One shared backend, two apps, and a small shared package, managed as npm workspaces:
 
 ```
 backend/     Express 5 API on Node.js 24. The only backend, used by both apps.
   src/routes/    HTTP routes (public, read-only for now)
   src/data/      Campus repository: in-memory SAMPLE data until PostgreSQL (GM-02)
-frontend/    React + Vite app for students, staff, and visitors
-  src/pages/     Route pages (home directory, campus, not found)
-  src/components/ App shell, error page, sample data banner
+frontend/    Next.js app for students, staff, and visitors, rendered on the server
+  src/app/       Pages: keep them thin
+  src/features/  Page sections, one folder per feature (directory, map, search)
+  src/proxy.ts   Sends complete 404 and outage pages, even without JavaScript
 dashboard/   React + Vite admin app (read-only preview, no sign-in yet)
 shared/      Types, slug helpers, typed API client, and base styles
 docs/        Requirements, architecture, contracts, and plans
 ```
 
-Both apps call the backend only through `VITE_API_URL`. Never add a second backend or call the database from an app.
+The apps reach the backend only through an environment variable: `API_URL` for the frontend, read on its server, and `VITE_API_URL` for the dashboard, built into its browser code. Never add a second backend or call the database from an app.
 
 ## Getting started
 
@@ -32,11 +33,11 @@ cp frontend/.env.example frontend/.env.local
 cp dashboard/.env.example dashboard/.env.local
 
 npm run dev:backend     # http://localhost:4000
-npm run dev:frontend    # http://localhost:5173
+npm run dev:frontend    # http://localhost:3000
 npm run dev:dashboard   # http://localhost:5174
 ```
 
-Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The React apps refuse to build without `VITE_API_URL`.
+Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The frontend refuses to start without `API_URL`, and the dashboard refuses to build without `VITE_API_URL`.
 
 ## Scripts
 
@@ -46,7 +47,7 @@ Run from the repository root. Each one runs across every workspace.
 | --- | --- |
 | `npm run lint` | ESLint, including type-aware and React hooks rules |
 | `npm run typecheck` | TypeScript in all workspaces |
-| `npm test` | Vitest suites in every workspace |
+| `npm test` | Vitest suites in every workspace. The frontend suite builds the app and checks its HTML without JavaScript. |
 | `npm run build` | Production builds of `frontend/` and `dashboard/` |
 
 CI runs all four on every pull request to `staging` or `main`. CodeRabbit reviews pull requests using the path rules in [`.coderabbit.yaml`](.coderabbit.yaml).
@@ -66,6 +67,7 @@ Responses are `Cache-Control: no-store`, so publication and withdrawal show up o
 - `shared/src/campus-types.ts` is the contract between backend and apps. Changes go through review by the technical lead.
 - The API sends only public fields. Search aliases, evidence, approvals, and internal IDs stay on the server.
 - Fixtures, screenshots, and staging use fictional data. Real geography needs steward approval ([docs/04](docs/04-geographic-data.md)).
+- Frontend pages must work without JavaScript (FR-02). Use plain links and GET forms, and do not add `loading.tsx` to campus routes, because it breaks real 404 responses.
 - `VITE_` variables are bundled into browser code. Never put secrets in them.
 - Branch per ticket (`feat/gm-06-campus-map`) and put the ticket ID in the PR title ([git workflow](docs/10-git-workflow.md)).
 

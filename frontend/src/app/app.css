@@ -1,5 +1,3 @@
-/* Frontend-only styles. Tokens and base styles come from @gibi-maps/shared. */
-
 .stack-sm > * + * {
   margin-block-start: var(--space-2);
 }

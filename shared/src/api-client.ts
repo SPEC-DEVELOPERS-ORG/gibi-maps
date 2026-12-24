@@ -19,14 +19,14 @@ export interface ApiClient {
 
 /**
  * Typed client for the shared backend. `baseUrl` comes from each app's
- * `VITE_API_URL`, so frontend and dashboard always talk to the same API.
+ * environment, so frontend and dashboard always talk to the same API.
  */
 export function createApiClient(
   baseUrl: string | undefined,
   { timeoutMs = DEFAULT_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): ApiClient {
   if (!baseUrl) {
-    throw new Error("VITE_API_URL is not set. Copy .env.example to .env.local.");
+    throw new Error("The API URL is not set. See the .env.example file of this app.");
   }
   const root = baseUrl.replace(/\/+$/, "");
 

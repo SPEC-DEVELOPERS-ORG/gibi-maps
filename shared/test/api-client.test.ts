@@ -11,7 +11,7 @@ function stubFetch(response: Response) {
 
 describe("createApiClient", () => {
   it("requires a base URL", () => {
-    expect(() => createApiClient(undefined)).toThrow(/VITE_API_URL/);
+    expect(() => createApiClient(undefined)).toThrow(/API URL/);
   });
 
   it("joins the base URL and escapes path segments", async () => {

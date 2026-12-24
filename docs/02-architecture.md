@@ -1,6 +1,6 @@
 # 02 · Architecture and decisions
 
-> **Structure update (December 2026).** The repository follows the layout in `.coderabbit.yaml`: a single shared `backend/` API, a React `dashboard/` for administration, and a React `frontend/` for users. Both apps call the backend through the `VITE_API_URL` setting. Where this document describes one Next.js App Router application, Server Components, or `src/app/` paths, that layout is superseded. Campus scoping, release semantics, data classes, and security rules below still apply. See the [README](../README.md) for the current layout.
+> **Structure update (December 2026).** Following `.coderabbit.yaml`, the repository has a single shared `backend/` API, a React `dashboard/` for administration, and a `frontend/` for visitors. The frontend is the Next.js App Router application described below, with one difference: it reads campus data from the backend over HTTP (`API_URL`) and never from PostgreSQL. Database access, publication, and operator commands belong to `backend/`. Server rendering stays, so pages work without JavaScript (FR-02). See the [README](../README.md) for the layout and the [path map](08-team-assignments.md#where-planned-paths-live-now) for planned files.
 
 ## System shape
 
