@@ -90,7 +90,7 @@ export interface CampusResponse {
 
 /** Error body for every non-2xx API response. Never carries internal details. */
 export interface ApiError {
-  readonly error: { readonly code: "not_found" | "bad_request" | "internal"; readonly message: string };
+  readonly error: { readonly code: "not_found" | "bad_request" | "rate_limited" | "internal"; readonly message: string };
 }
 
 /** Allowlisted properties of a map feature passed to the Leaflet component. */

@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { ApiNotFoundError, campusPath, createApiClient } from "@gibi-maps/shared";
+import { backendHeaders } from "@/lib/backend.ts";
 
 /*
  * proxy.ts has already checked that these requests should succeed. The backend
@@ -10,7 +11,7 @@ import { ApiNotFoundError, campusPath, createApiClient } from "@gibi-maps/shared
  * `cache` shares one request between a page and its metadata.
  */
 
-const api = () => createApiClient(process.env.API_URL);
+const api = () => createApiClient(process.env.API_URL, { headers: backendHeaders() });
 
 /** Published universities, or `null` when the backend cannot be reached. */
 export const listUniversities = cache(async () => {

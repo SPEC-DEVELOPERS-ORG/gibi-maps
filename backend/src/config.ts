@@ -4,6 +4,10 @@ export interface Config {
   readonly appEnv: AppEnv;
   readonly port: number;
   readonly corsOrigins: readonly string[];
+  /** Number of proxies, such as a load balancer, in front of this server. */
+  readonly trustProxyHops: number;
+  /** Secret that identifies the frontend server. See `security.ts`. */
+  readonly frontendApiKey: string | undefined;
 }
 
 const APP_ENVS: readonly AppEnv[] = ["local", "staging", "production"];
@@ -30,5 +34,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`CORS_ORIGINS is required in ${appEnv}`);
   }
 
-  return { appEnv, port, corsOrigins };
+  const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? 0);
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 10) {
+    throw new Error("TRUST_PROXY_HOPS must be an integer between 0 and 10");
+  }
+
+  // The length also rejects the example key, which is public in this repository.
+  const frontendApiKey = env.FRONTEND_API_KEY || undefined;
+  if (appEnv !== "local" && (frontendApiKey?.length ?? 0) < 32) {
+    throw new Error(`FRONTEND_API_KEY must have at least 32 characters in ${appEnv}`);
+  }
+
+  return { appEnv, port, corsOrigins, trustProxyHops, frontendApiKey };
 }

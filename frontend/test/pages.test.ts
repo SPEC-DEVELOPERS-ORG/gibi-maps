@@ -41,6 +41,7 @@ const nextBin = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 
 let responses: Record<string, unknown> = {};
 let backendDown = false;
+let keysSeen: (string | string[] | undefined)[] = [];
 /** Runs once, after the backend has answered the check made by proxy.ts. */
 let afterCheck: (() => void) | undefined;
 let backend: Server;
@@ -50,7 +51,7 @@ let origin: string;
 function startFrontend(port: number, apiUrl: string) {
   return spawn(process.execPath, [nextBin, "start", "-p", String(port)], {
     cwd: new URL("..", import.meta.url),
-    env: { ...process.env, NODE_ENV: "production", API_URL: apiUrl },
+    env: { ...process.env, NODE_ENV: "production", API_URL: apiUrl, FRONTEND_API_KEY: "test-key" },
     stdio: "pipe",
   });
 }
@@ -78,6 +79,7 @@ async function visit(path: string) {
 
 beforeAll(async () => {
   backend = createServer((req, res) => {
+    keysSeen.push(req.headers["x-frontend-key"]);
     const body = responses[req.url ?? ""];
     res.writeHead(backendDown ? 500 : body ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(body ?? {}));
@@ -101,6 +103,7 @@ afterAll(() => {
 beforeEach(() => {
   backendDown = false;
   afterCheck = undefined;
+  keysSeen = [];
   responses = { "/api/universities": list, [`/api${campusUrl}`]: campus };
 });
 
@@ -164,6 +167,12 @@ describe("pages without JavaScript", () => {
       expect(visible).toContain("We couldn&#x27;t find that page");
     },
   );
+
+  it("identifies itself to the backend without showing the key to visitors", async () => {
+    const res = await fetch(origin + campusUrl);
+    expect(keysSeen).toEqual(["test-key", "test-key"]);
+    expect(await res.text()).not.toContain("test-key");
+  });
 
   it("is never cached", async () => {
     expect((await visit(campusUrl)).headers.get("cache-control")).toContain("no-store");

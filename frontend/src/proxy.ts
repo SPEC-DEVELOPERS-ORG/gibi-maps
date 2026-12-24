@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { campusPath, isValidSlug } from "@gibi-maps/shared";
+import { backendHeaders } from "@/lib/backend.ts";
 
 export const config = {
   matcher: ["/", "/universities/:universitySlug/campuses/:campusSlug/:rest*"],
@@ -28,6 +29,7 @@ export async function proxy(request: NextRequest) {
     // HEAD: the status is enough here, and the page then loads the data itself.
     const { ok, status } = await fetch(`${process.env.API_URL?.replace(/\/+$/, "")}${apiPath}`, {
       method: "HEAD",
+      headers: backendHeaders(),
       signal: AbortSignal.timeout(5_000),
     });
     if (status === 404) return missing(request);

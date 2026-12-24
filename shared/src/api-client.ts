@@ -8,6 +8,9 @@ export class ApiNotFoundError extends Error {
   }
 }
 
+/** Carries the secret that identifies the frontend server to the backend. */
+export const FRONTEND_KEY_HEADER = "x-frontend-key";
+
 /** Give up on a silent server so the visitor gets an error page and a retry. */
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -23,7 +26,7 @@ export interface ApiClient {
  */
 export function createApiClient(
   baseUrl: string | undefined,
-  { timeoutMs = DEFAULT_TIMEOUT_MS }: { timeoutMs?: number } = {},
+  { timeoutMs = DEFAULT_TIMEOUT_MS, headers = {} }: { timeoutMs?: number; headers?: Record<string, string> } = {},
 ): ApiClient {
   if (!baseUrl) {
     throw new Error("The API URL is not set. See the .env.example file of this app.");
@@ -34,7 +37,7 @@ export function createApiClient(
     const timeout = AbortSignal.timeout(timeoutMs);
     const res = await fetch(`${root}${path}`, {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...headers },
     });
     if (res.status === 404) throw new ApiNotFoundError();
     if (!res.ok) throw new Error(`API request failed with status ${res.status}`);

@@ -1,27 +1,51 @@
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
+import helmet from "helmet";
 import type { ApiError } from "@gibi-maps/shared";
+import swaggerUi from "swagger-ui-express";
 import type { CampusRepository } from "./data/campus-repository.ts";
+import { openapi } from "./openapi.ts";
 import { publicRoutes } from "./routes/public.ts";
+import { rateLimiter } from "./security.ts";
 
 export interface AppDeps {
   readonly repository: CampusRepository;
   readonly corsOrigins: readonly string[];
+  readonly trustProxyHops?: number;
+  readonly frontendApiKey?: string | undefined;
+  readonly requestsPerMinute?: number;
+  /** Serve Swagger UI at `/docs` and the raw document at `/openapi.json`. */
+  readonly docs?: boolean;
 }
 
 /** Builds the API. The single backend shared by `frontend/` and `dashboard/`. */
-export function createApp({ repository, corsOrigins }: AppDeps) {
+export function createApp({
+  repository,
+  corsOrigins,
+  trustProxyHops = 0,
+  frontendApiKey,
+  requestsPerMinute = 100,
+  docs = false,
+}: AppDeps) {
   const app = express();
-  app.disable("x-powered-by");
-  app.use((_req, res, next) => {
-    res.set("X-Content-Type-Options", "nosniff");
-    next();
-  });
+  app.set("trust proxy", trustProxyHops);
+  app.use(helmet());
   app.use(cors({ origin: [...corsOrigins], methods: ["GET"] }));
 
   app.get("/healthz", (_req, res) => {
     res.set("Cache-Control", "no-store").json({ status: "ok" });
   });
+
+  // After the health check, so monitoring is never rate limited, and after CORS,
+  // so the dashboard can read a 429 response.
+  app.use(rateLimiter({ requestsPerMinute, frontendApiKey }));
+
+  if (docs) {
+    app.get("/openapi.json", (_req, res) => {
+      res.json(openapi);
+    });
+    app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapi, { customSiteTitle: "Gibi Maps API" }));
+  }
 
   // Live release data must never be cached, so publication, rollback, and
   // withdrawal show up on the next request.

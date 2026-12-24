@@ -32,12 +32,12 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env.local
 cp dashboard/.env.example dashboard/.env.local
 
-npm run dev:backend     # http://localhost:4000
+npm run dev:backend     # http://localhost:4000, API docs at /docs
 npm run dev:frontend    # http://localhost:3000
 npm run dev:dashboard   # http://localhost:5174
 ```
 
-Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The frontend refuses to start without `API_URL`, and the dashboard refuses to build without `VITE_API_URL`.
+Until GM-02 adds PostgreSQL, the backend serves fictional sample campuses. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The frontend refuses to start without `API_URL` and `FRONTEND_API_KEY`, and the dashboard refuses to build without `VITE_API_URL`.
 
 ## Scripts
 
@@ -54,6 +54,10 @@ CI runs all four on every pull request to `staging` or `main`. CodeRabbit review
 
 ## API
 
+With the backend running, open <http://localhost:4000/docs> for interactive Swagger docs. The raw OpenAPI document, for tools such as Postman, is at `/openapi.json`. Production serves neither.
+
+When you add or change a route, update [`backend/src/openapi.ts`](backend/src/openapi.ts) in the same pull request. Tests fail if a route is undocumented or a real response does not match its schema.
+
 | Request | Response |
 | --- | --- |
 | `GET /healthz` | `200 {"status":"ok"}` |
@@ -61,6 +65,19 @@ CI runs all four on every pull request to `staging` or `main`. CodeRabbit review
 | `GET /api/universities/:universitySlug/campuses/:campusSlug` | Campus, categories, and places. `404` if unknown or unpublished. |
 
 Responses are `Cache-Control: no-store`, so publication and withdrawal show up on the next request. Shapes are typed in [`shared/src/campus-types.ts`](shared/src/campus-types.ts).
+
+## Backend security
+
+| Protection | How it works |
+| --- | --- |
+| Security headers | [helmet](https://helmetjs.github.io/) defaults on every response |
+| Rate limiting | 100 requests a minute per address, then `429` with `Retry-After`. `/healthz` is exempt. |
+| Frontend key | The frontend server makes requests for every visitor from one address, so it sends `FRONTEND_API_KEY` and is not limited. Set the same random value in both apps: `openssl rand -hex 32`. |
+| CORS | Browsers may call the API only from `CORS_ORIGINS` |
+| Slow clients | Connections that take too long to send a request are closed |
+| Errors | Responses never include stack traces or internal details |
+
+Before deploying, set `TRUST_PROXY_HOPS` to the number of proxies in front of the backend, use HTTPS between the apps, and limit page views at the frontend's host, since the backend does not limit the frontend. Counts are kept in memory, so running several backend instances needs a shared store.
 
 ## Ground rules
 
