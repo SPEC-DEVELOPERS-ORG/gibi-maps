@@ -26,6 +26,7 @@ The repository has separate `backend/`, `frontend/`, and `dashboard/` apps, so t
 | `src/server/db.ts`, `campus-registry.ts`, `place-directory.ts` | `backend/src/data/postgres-repository.ts` | Salahadin |
 | Other `src/server/` files | `backend/src/` | Salahadin |
 | `db/migrations/`, `scripts/campus/` | `backend/db/migrations/`, `backend/scripts/campus/` (*new*) | Salahadin |
+| `tests/fixtures/sample-campuses.json` | `backend/src/data/sample-campuses.ts`, also used when no database is set | Salahadin |
 | `tests/unit/`, `tests/integration/` | `test/` inside the app being tested | Owner of the code |
 | `tests/e2e/` | `e2e/` (*new*) | Abdisa |
 

@@ -3,6 +3,7 @@ import { Client, Pool } from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { CampusSnapshot, DataClass } from "@gibi-maps/shared";
+import { assertSampleAllowed, seedSample } from "../../scripts/campus/seed-sample.ts";
 import { migrate } from "../../scripts/migrate.ts";
 import { createApp } from "../../src/app.ts";
 import { createInMemoryRepository, type LiveRelease } from "../../src/data/campus-repository.ts";
@@ -152,6 +153,67 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
     it("treats slugs as values, not SQL", async () => {
       await load(sampleReleases);
       expect(await repository().findPublishedCampus("' OR true --", "main")).toBeNull();
+    });
+  });
+
+  describe("sample data command", () => {
+    const seed = (releases?: readonly LiveRelease[]) => seedSample(operator, releases, () => {});
+    const events = async () =>
+      (await owner.query<{ action: string }>("SELECT action FROM publication_events ORDER BY id")).rows.map((e) => e.action);
+    const renamed = sampleReleases.map((release, i) =>
+      i === 0 ? { ...release, snapshot: snapshotNamed("Renamed") } : release,
+    );
+
+    it("publishes every sample campus with operator rights only", async () => {
+      await seed();
+      const memory = createInMemoryRepository(sampleReleases, { allowSample: true });
+      expect(await repository().listPublishedUniversities()).toEqual(await memory.listPublishedUniversities());
+      expect(await events()).toEqual(["publish", "publish", "publish"]);
+      expect(await repository(false).listPublishedUniversities()).toEqual([]);
+    });
+
+    it("changes nothing when run again, and only what changed otherwise", async () => {
+      await seed();
+      await seed();
+      expect(await events()).toHaveLength(3);
+
+      await seed(renamed);
+      expect((await events()).slice(3)).toEqual(["publish"]);
+      expect((await repository().findPublishedCampus("example-university", "main"))?.campus.name).toBe("Renamed");
+
+      await seed();
+      expect((await events()).slice(4)).toEqual(["rollback"]);
+      expect((await repository().findPublishedCampus("example-university", "main"))?.campus.name).toBe("Main Campus");
+    });
+
+    it("works again after a campus was withdrawn", async () => {
+      await seed();
+      await owner.query("UPDATE campuses SET live_release_id = NULL");
+      await seed();
+      expect(await repository().findPublishedCampus("example-university", "main")).not.toBeNull();
+    });
+
+    it("survives two people running it at once", async () => {
+      await Promise.all([seed(), seed()]);
+      expect(await events()).toHaveLength(3);
+    });
+
+    it("loads nothing if any campus fails", async () => {
+      const broken = { ...sampleReleases[2]!, snapshot: { ...sampleReleases[2]!.snapshot, places: [] } };
+      await expect(seed([...sampleReleases.slice(0, 2), broken])).rejects.toThrow();
+      expect((await owner.query("SELECT FROM universities")).rowCount).toBe(0);
+    });
+
+    it("refuses a database that has verified data, and data that is not SAMPLE", async () => {
+      await expect(seed([{ ...sampleReleases[0]!, dataClass: "VERIFIED" }])).rejects.toThrow("not sample data");
+      const campusId = await addCampus(await addUniversity("real"), "main");
+      await addRelease(campusId, snapshotNamed("Real"), "VERIFIED");
+      await expect(seed()).rejects.toThrow("verified campus data");
+      expect(await events()).toEqual([]);
+    });
+
+    it.each(["production", undefined, ""])("refuses APP_ENV=%s", (appEnv) => {
+      expect(() => assertSampleAllowed(appEnv)).toThrow("APP_ENV");
     });
   });
 

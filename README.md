@@ -49,10 +49,14 @@ createdb gibi_maps
 # In backend/.env, set MIGRATION_DATABASE_URL to your own (owner) login, then:
 npm run db:migrate -w backend
 psql gibi_maps -c "ALTER ROLE gibi_web LOGIN PASSWORD 'change-me'"
-# In backend/.env, set DATABASE_URL to the gibi_web login and restart the backend.
+psql gibi_maps -c "CREATE ROLE gibi_seed LOGIN PASSWORD 'change-me' IN ROLE gibi_operator"
+# In backend/.env, set DATABASE_URL to the gibi_web login and
+# OPERATOR_DATABASE_URL to the gibi_seed login, then:
+npm run db:seed -w backend
+# Restart the backend.
 ```
 
-The site is empty until a release is published. Loading sample releases comes with GM-03.
+`db:seed` publishes the fictional campuses from [`backend/src/data/sample-campuses.ts`](backend/src/data/sample-campuses.ts): two universities, one with two campuses, and slugs reused between them. Run it again after changing that file. It works only with `APP_ENV=local` or `staging`, and refuses any database that contains verified campus data.
 
 - **`gibi_web`** is the API's login. It can read the `live_campuses` view and nothing else, so drafts, approvals, and history cannot leak through the API.
 - **`gibi_operator`** adds records and changes which release is live. It cannot delete anything. Give each operator a personal login: `CREATE ROLE name LOGIN PASSWORD '...' IN ROLE gibi_operator`.
@@ -70,6 +74,7 @@ Run from the repository root. Each one runs across every workspace.
 | `npm run typecheck` | TypeScript in all workspaces |
 | `npm test` | Vitest suites in every workspace. The frontend suite builds the app and checks its HTML without JavaScript. |
 | `npm run db:migrate -w backend` | Apply new database migrations |
+| `npm run db:seed -w backend` | Load the fictional sample campuses |
 | `npm run build` | Production builds of `frontend/` and `dashboard/` |
 
 CI runs all four on every pull request to `staging` or `main`. CodeRabbit reviews pull requests using the path rules in [`.coderabbit.yaml`](.coderabbit.yaml).
@@ -113,7 +118,7 @@ Before deploying, set `TRUST_PROXY_HOPS` to the number of proxies in front of th
 
 ## Not built yet
 
-- Loading sample data into PostgreSQL, and publication commands (GM-03, GM-09, GM-10)
+- Commands to publish, correct, and withdraw real campuses (GM-09, GM-10)
 - Search and filters (GM-04), Leaflet map (GM-06), place detail pages (GM-08)
 - Sign-in: required for staff in `dashboard/`, optional for students in `frontend/`, and never needed to use the maps ([decision](docs/01-requirements.md#accounts-and-access)). Until staff sign-in exists, the dashboard must not be deployed.
 - An automatic formatter, and browser tests in CI
