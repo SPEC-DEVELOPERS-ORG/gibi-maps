@@ -76,18 +76,31 @@ describe("public API", () => {
     expect(res.body.error.code).toBe("bad_request");
   });
 
-  it("sends only allowlisted place fields, even if the record gains a private one", async () => {
+  it("keeps private fields out of campus and place responses, including nested fields", async () => {
     const [release] = sampleReleases;
     const [place] = release!.snapshot.places;
-    const leaky = { ...place!, evidenceRef: "restricted" };
+    const category = release!.snapshot.categories.find(({ key }) => key === place!.categoryKey)!;
+    const leaky = {
+      ...place!,
+      evidenceRef: "restricted",
+      geometry: { ...place!.geometry, operator: "restricted" },
+    };
+    const snapshot = {
+      ...release!.snapshot,
+      categories: [{ ...category, evidenceRef: "restricted" }],
+      places: [leaky],
+    };
     const leakyApp = createApp({
-      repository: createInMemoryRepository(
-        [{ ...release!, snapshot: { ...release!.snapshot, places: [leaky] } }],
-        { allowSample: true },
-      ),
+      repository: createInMemoryRepository([{ ...release!, snapshot }], { allowSample: true }),
       corsOrigins: [],
     });
-    const res = await request(leakyApp).get("/api/universities/example-university/campuses/main");
+    const path = "/api/universities/example-university/campuses/main";
+    const res = await request(leakyApp).get(path).expect(200);
+    const detail = await request(leakyApp).get(`${path}/places/${place!.slug}`).expect(200);
+    expect(res.text).not.toContain("restricted");
+    expect(detail.text).not.toContain("restricted");
+    expect(detail.body.category).toEqual(category);
+    expect(detail.body.place.geometry).toEqual(place!.geometry);
     expect(Object.keys(res.body.places[0]).sort()).toEqual(
       ["categoryKey", "description", "geometry", "name", "slug"],
     );

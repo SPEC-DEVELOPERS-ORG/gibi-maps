@@ -39,22 +39,24 @@ export interface RepositoryOptions {
  * stored record later stays private until someone deliberately exposes it.
  */
 function toPublicPlace(place: Place): PublicPlace {
+  const [longitude, latitude] = place.geometry.coordinates;
   return {
     slug: place.slug,
     name: place.name,
     categoryKey: place.categoryKey,
     ...(place.description === undefined ? {} : { description: place.description }),
-    geometry: place.geometry,
+    geometry: { type: "Point", coordinates: [longitude, latitude] },
   };
 }
 
 export function toCampusResponse(release: LiveRelease): CampusResponse {
   const { campusName, viewport, categories, places } = release.snapshot;
+  const [west, south, east, north] = viewport;
   return {
     university: { slug: release.universitySlug, name: release.universityName },
     campus: { slug: release.campusSlug, name: campusName, dataClass: release.dataClass },
-    viewport,
-    categories,
+    viewport: [west, south, east, north],
+    categories: categories.map(({ key, label }) => ({ key, label })),
     places: places.map(toPublicPlace),
   };
 }

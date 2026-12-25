@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Client, Pool } from "pg";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CampusSnapshot, DataClass } from "@gibi-maps/shared";
 import { assertSampleAllowed, seedSample } from "../../scripts/campus/seed-sample.ts";
 import { migrate } from "../../scripts/migrate.ts";
@@ -77,6 +77,18 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
     );
   const goLive = (campusId: string, releaseId: string | null) =>
     operator.query("UPDATE campuses SET live_release_id = $2 WHERE id = $1", [campusId, releaseId]);
+  const approveRelease = (releaseId: string, writer: Pick<Pool, "query"> = operator) =>
+    writer.query(
+      `INSERT INTO steward_approvals (release_id, artifact_digest, reviewer, reviewer_authority, evidence_ref, approved_at)
+       SELECT id, artifact_digest, 'Steward', 'Registrar', 'E-1', now() FROM campus_releases WHERE id = $1`,
+      [releaseId],
+    );
+  const revoke = (campusId: string, releaseId: string) =>
+    operator.query(
+      `INSERT INTO publication_events (campus_id, action, revoked_release_id, operator, reason)
+       VALUES ($1, 'revoke', $2, session_user, 'Test revocation')`,
+      [campusId, releaseId],
+    );
 
   async function load(releases: readonly LiveRelease[]) {
     const universities = new Map<string, string>();
@@ -142,12 +154,35 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
       const sample = await addCampus(universityId, "sample");
       const real = await addCampus(universityId, "real");
       await goLive(sample, await addRelease(sample, snapshotNamed("Sample")));
-      await goLive(real, await addRelease(real, snapshotNamed("Real"), "VERIFIED"));
+      const verified = await addRelease(real, snapshotNamed("Real"), "VERIFIED");
+      await approveRelease(verified);
+      await goLive(real, verified);
 
       const production = repository(false);
       expect(await production.findPublishedCampus("uni", "sample")).toBeNull();
       const [university] = await production.listPublishedUniversities();
       expect(university?.campuses.map((campus) => campus.name)).toEqual(["Real"]);
+    });
+
+    it("hides unapproved and revoked releases from discovery and direct public reads", async () => {
+      const campusId = await addCampus(await addUniversity("uni"), "main");
+      const releaseId = await addRelease(campusId, snapshotNamed("Real"), "VERIFIED");
+      const app = createApp({ repository: repository(false), corsOrigins: [] });
+      const campusPath = "/api/universities/uni/campuses/main";
+      const expectHidden = async () => {
+        await request(app).get("/api/universities").expect(200, { universities: [] });
+        await request(app).get(campusPath).expect(404);
+        await request(app).get(`${campusPath}/places/library`).expect(404);
+      };
+
+      await goLive(campusId, releaseId);
+      await expectHidden();
+      await approveRelease(releaseId);
+      await request(app).get(campusPath).expect(200);
+      await request(app).get(`${campusPath}/places/library`).expect(200);
+      // Even a stale live pointer cannot expose a revoked release.
+      await revoke(campusId, releaseId);
+      await expectHidden();
     });
 
     it("treats slugs as values, not SQL", async () => {
@@ -193,6 +228,58 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
       expect(await repository().findPublishedCampus("example-university", "main")).not.toBeNull();
     });
 
+    it("rejects revoked artifacts even after withdrawal and rolls back the entire batch", async () => {
+      await seed();
+      const { rows } = await owner.query<{ id: string; live_release_id: string }>(
+        "SELECT id, live_release_id FROM campuses WHERE slug = 'north'",
+      );
+      const north = rows[0]!;
+      await goLive(north.id, null);
+      await revoke(north.id, north.live_release_id);
+      const before = await events();
+      await expect(seed(renamed)).rejects.toThrow("revoked");
+      expect(await events()).toEqual(before);
+      expect(await repository().findPublishedCampus("example-university", "north")).toBeNull();
+      expect((await repository().findPublishedCampus("example-university", "main"))?.campus.name).toBe("Main Campus");
+    });
+
+    it("rechecks verified data after a competing publisher commits", async () => {
+      const campusId = await addCampus(await addUniversity("example-university"), "main");
+      const writer = await operator.connect();
+      try {
+        await writer.query("BEGIN");
+        const { rows } = await writer.query<{ pid: number }>(
+          "SELECT pg_backend_pid() AS pid FROM campuses WHERE id = $1 FOR UPDATE",
+          [campusId],
+        );
+        // Wait for a real conflict between the two sessions before publishing.
+        const pending = expect(seed()).rejects.toThrow("verified campus data");
+        await vi.waitFor(async () => {
+          const blocked = await owner.query(
+            "SELECT FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid))",
+            [rows[0]!.pid],
+          );
+          expect(blocked.rowCount).toBe(1);
+        }, { timeout: 2_000 });
+        const verified = await writer.query<{ id: string }>(
+          `INSERT INTO campus_releases (campus_id, schema_version, data_class, snapshot, artifact_digest)
+           VALUES ($1, 1, 'VERIFIED', $2, $3) RETURNING id`,
+          [campusId, snapshotNamed("Real"), nextDigest()],
+        );
+        const releaseId = verified.rows[0]!.id;
+        await approveRelease(releaseId, writer);
+        await writer.query("UPDATE campuses SET live_release_id = $2 WHERE id = $1", [campusId, releaseId]);
+        await writer.query("COMMIT");
+        await pending;
+        expect((await repository(false).findPublishedCampus("example-university", "main"))?.campus.name).toBe("Real");
+        expect((await owner.query("SELECT live_release_id FROM campuses")).rows).toEqual([{ live_release_id: releaseId }]);
+        expect(await events()).toEqual([]);
+      } finally {
+        await writer.query("ROLLBACK");
+        writer.release();
+      }
+    });
+
     it("survives two people running it at once", async () => {
       await Promise.all([seed(), seed()]);
       expect(await events()).toHaveLength(3);
@@ -210,6 +297,10 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
       await addRelease(campusId, snapshotNamed("Real"), "VERIFIED");
       await expect(seed()).rejects.toThrow("verified campus data");
       expect(await events()).toEqual([]);
+    });
+
+    it.each(["local", "staging"])("allows APP_ENV=%s for dedicated sample databases", (appEnv) => {
+      expect(() => assertSampleAllowed(appEnv)).not.toThrow();
     });
 
     it.each(["production", undefined, ""])("refuses APP_ENV=%s", (appEnv) => {

@@ -40,6 +40,8 @@ npm run dev:dashboard   # http://localhost:5174
 
 You do not need a database to start: without `DATABASE_URL`, the local backend serves fictional sample campuses from memory. With `APP_ENV=production` it serves no sample data at all, and it refuses to start if `APP_ENV` is missing. The frontend refuses to start without `API_URL` and `FRONTEND_API_KEY`, and the dashboard refuses to build without `VITE_API_URL`.
 
+GM-01 pins Leaflet and its TypeScript definitions in `frontend/` for GM-06. GM-04 can use `caseFold` from `unicode-case-folding` in `backend/` for names, aliases, and queries.
+
 ## Database
 
 Only needed when you work on the backend's data. Use PostgreSQL 16 or newer.
@@ -57,6 +59,10 @@ npm run db:seed -w backend
 ```
 
 `db:seed` publishes the fictional campuses from [`backend/src/data/sample-campuses.ts`](backend/src/data/sample-campuses.ts): two universities, one with two campuses, and slugs reused between them. Run it again after changing that file. It works only with `APP_ENV=local` or `staging`, and refuses any database that contains verified campus data.
+
+Use a dedicated database and operator login for sample staging. Set `APP_ENV=staging` there and show the **Sample data** label. Automated tests use isolated databases with local settings. Keep verified previews in a separate database. Seeding refuses revoked artifacts and rolls back the whole batch if a competing publisher commits verified data before the loader acquires the campus lock.
+
+Run `npm run db:migrate -w backend` on existing databases before deploying these reads. The `live_campuses` view excludes revoked releases and requires a matching steward approval for each verified release. A live pointer alone cannot make an unapproved release public.
 
 - **`gibi_web`** is the API's login. It can read the `live_campuses` view and nothing else, so drafts, approvals, and history cannot leak through the API.
 - **`gibi_operator`** adds records and changes which release is live. It cannot delete anything. Give each operator a personal login: `CREATE ROLE name LOGIN PASSWORD '...' IN ROLE gibi_operator`.

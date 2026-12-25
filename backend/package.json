@@ -19,7 +19,8 @@
     "helmet": "9.0.0",
     "node-pg-migrate": "9.0.1",
     "pg": "8.23.1",
-    "swagger-ui-express": "5.0.1"
+    "swagger-ui-express": "5.0.1",
+    "unicode-case-folding": "2.1.0"
   },
   "devDependencies": {
     "@types/cors": "2.8.19",

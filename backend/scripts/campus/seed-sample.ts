@@ -16,15 +16,14 @@ export async function seedSample(
   log: (message: string) => void = console.log,
 ) {
   const client = await pool.connect();
+  const messages: string[] = [];
   try {
     await client.query("BEGIN");
-    // APP_ENV can be wrong. Verified data means this is a real database.
-    const verified = await client.query("SELECT FROM campus_releases WHERE data_class = 'VERIFIED' LIMIT 1");
-    if (verified.rowCount) throw new Error("Refusing to load sample data: this database has verified campus data");
+    await assertSampleDatabase(client);
 
     for (const release of releases) {
       const result = await publishSample(client, release);
-      log(`${release.universitySlug}/${release.campusSlug}: ${result}`);
+      messages.push(`${release.universitySlug}/${release.campusSlug}: ${result}`);
     }
     await client.query("COMMIT");
   } catch (error) {
@@ -33,6 +32,12 @@ export async function seedSample(
   } finally {
     client.release();
   }
+  for (const message of messages) log(message);
+}
+
+async function assertSampleDatabase(client: PoolClient) {
+  const verified = await client.query("SELECT FROM campus_releases WHERE data_class = 'VERIFIED' LIMIT 1");
+  if (verified.rowCount) throw new Error("Refusing to load sample data: this database has verified campus data");
 }
 
 async function publishSample(client: PoolClient, release: LiveRelease): Promise<"published" | "already up to date"> {
@@ -57,13 +62,23 @@ async function publishSample(client: PoolClient, release: LiveRelease): Promise<
     [universityId, campusSlug],
   );
   const campus = rows[0]!;
+  // A publisher may have committed while we waited for the campus row.
+  // READ COMMITTED gives this separate statement a fresh view after the lock.
+  await assertSampleDatabase(client);
 
   const digest = artifactDigest({ universitySlug, campusSlug, schemaVersion: SCHEMA_VERSION, dataClass, snapshot });
   const existing = await id("SELECT id FROM campus_releases WHERE campus_id = $1 AND artifact_digest = $2", [
     campus.id,
     digest,
   ]);
-  if (existing !== undefined && existing === campus.live) return "already up to date";
+  if (existing !== undefined) {
+    const revoked = await client.query(
+      "SELECT FROM publication_events WHERE action = 'revoke' AND revoked_release_id = $1 LIMIT 1",
+      [existing],
+    );
+    if (revoked.rowCount) throw new Error(`Refusing to republish revoked sample: ${universitySlug}/${campusSlug}`);
+    if (existing === campus.live) return "already up to date";
+  }
 
   const releaseId =
     existing ??
