@@ -12,11 +12,3 @@ export async function migrate(databaseUrl: string, log: (message: string) => voi
     log,
   });
 }
-
-if (import.meta.main) {
-  // Creating tables and roles needs more rights than the API has, so this is
-  // never DATABASE_URL.
-  const url = process.env.MIGRATION_DATABASE_URL;
-  if (!url) throw new Error("MIGRATION_DATABASE_URL is not set (see backend/.env.example)");
-  await migrate(url);
-}

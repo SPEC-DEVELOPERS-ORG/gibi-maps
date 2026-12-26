@@ -1,6 +1,5 @@
 import type { Pool, PoolClient } from "pg";
 import type { LiveRelease } from "../../src/data/campus-repository.ts";
-import { createPool } from "../../src/data/postgres-repository.ts";
 import { sampleReleases } from "../../src/data/sample-campuses.ts";
 import { artifactDigest } from "../../src/publication/digest.ts";
 
@@ -100,17 +99,5 @@ async function publishSample(client: PoolClient, release: LiveRelease): Promise<
 export function assertSampleAllowed(appEnv: string | undefined) {
   if (appEnv !== "local" && appEnv !== "staging") {
     throw new Error(`Sample data can be loaded only with APP_ENV=local or staging, not ${appEnv ?? "unset"}`);
-  }
-}
-
-if (import.meta.main) {
-  assertSampleAllowed(process.env.APP_ENV);
-  const url = process.env.OPERATOR_DATABASE_URL;
-  if (!url) throw new Error("OPERATOR_DATABASE_URL is not set (see backend/.env.example)");
-  const pool = createPool(url);
-  try {
-    await seedSample(pool);
-  } finally {
-    await pool.end();
   }
 }

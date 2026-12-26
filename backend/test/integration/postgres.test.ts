@@ -40,13 +40,14 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
     // Running again must change nothing.
     await migrate(url.href, () => {});
     owner = createPool(url.href);
-    web = as("gibi_web");
-    operator = as("gibi_operator");
+    web = as(`gibi_web_${database}`);
+    operator = as(`gibi_operator_${database}`);
   }, 30_000);
 
   afterAll(async () => {
     await Promise.all([owner, web, operator].map((pool) => pool?.end()));
     await server.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+    await server.query(`DROP ROLE IF EXISTS gibi_web_${database}, gibi_operator_${database}`);
     await server.end();
   });
 
@@ -382,6 +383,44 @@ describe.skipIf(!serverUrl)("PostgreSQL", () => {
       }
       await expect(owner.query("UPDATE campus_releases SET data_class = 'VERIFIED'")).rejects.toEqual(appendOnly);
     });
+
+    it("isolates a sample login from a second database on the same cluster", async () => {
+      const other = `gibi_other_${randomUUID().replaceAll("-", "")}`;
+      const seedLogin = `seed_${database}`;
+      const password = randomUUID();
+      const url = new URL(serverUrl!);
+      url.pathname = `/${other}`;
+      await server.query(`CREATE DATABASE ${other}`);
+      try {
+        await migrate(url.href, () => {});
+        await server.query(`CREATE ROLE ${seedLogin} LOGIN PASSWORD '${password}' IN ROLE gibi_operator_${database}`);
+        const seedUrl = new URL(url);
+        seedUrl.username = seedLogin;
+        seedUrl.password = password;
+        const otherLogin = new Client({ connectionString: seedUrl.href });
+        try {
+          await expect(otherLogin.connect()).rejects.toEqual(permissionDenied);
+        } finally {
+          await otherLogin.end();
+        }
+
+        // Test table rights independently, even if CONNECT is granted later.
+        const otherOwner = new Client({ connectionString: url.href });
+        await otherOwner.connect();
+        try {
+          await otherOwner.query(`SET ROLE ${seedLogin}`);
+          await expect(otherOwner.query("SELECT FROM publication_events")).rejects.toEqual(permissionDenied);
+          await expect(otherOwner.query("UPDATE campuses SET live_release_id = NULL")).rejects.toEqual(permissionDenied);
+          await expect(otherOwner.query("INSERT INTO steward_approvals DEFAULT VALUES")).rejects.toEqual(permissionDenied);
+          await expect(otherOwner.query("INSERT INTO publication_events DEFAULT VALUES")).rejects.toEqual(permissionDenied);
+        } finally {
+          await otherOwner.end();
+        }
+      } finally {
+        await server.query(`DROP DATABASE IF EXISTS ${other} WITH (FORCE)`);
+        await server.query(`DROP ROLE IF EXISTS ${seedLogin}, gibi_web_${other}, gibi_operator_${other}`);
+      }
+    }, 30_000);
 
     it("gives the API role live data only", async () => {
       for (const table of ["universities", "campuses", "campus_releases", "steward_approvals", "publication_events"]) {

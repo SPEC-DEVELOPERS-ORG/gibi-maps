@@ -44,16 +44,18 @@ GM-01 pins Leaflet and its TypeScript definitions in `frontend/` for GM-06. GM-0
 
 ## Database
 
-Only needed when you work on the backend's data. Use PostgreSQL 16 or newer.
+Only needed when you work on the backend's data. Use PostgreSQL 16 or newer. Run migrations as a dedicated database owner with permission to create roles. The examples below use a local database named `gibi_maps`. Choose a unique database name and separate logins for each environment on a shared cluster.
 
 ```bash
 createdb gibi_maps
 # In backend/.env, set MIGRATION_DATABASE_URL to your own (owner) login, then:
 npm run db:migrate -w backend
-psql gibi_maps -c "ALTER ROLE gibi_web LOGIN PASSWORD 'change-me'"
-psql gibi_maps -c "CREATE ROLE gibi_seed LOGIN PASSWORD 'change-me' IN ROLE gibi_operator"
-# In backend/.env, set DATABASE_URL to the gibi_web login and
-# OPERATOR_DATABASE_URL to the gibi_seed login, then:
+psql gibi_maps -c "CREATE ROLE gibi_local_api LOGIN IN ROLE gibi_web_gibi_maps"
+psql gibi_maps -c "CREATE ROLE gibi_local_seed LOGIN IN ROLE gibi_operator_gibi_maps"
+psql gibi_maps -c "\password gibi_local_api"
+psql gibi_maps -c "\password gibi_local_seed"
+# In backend/.env, set DATABASE_URL to the gibi_local_api login and
+# OPERATOR_DATABASE_URL to the gibi_local_seed login, then:
 npm run db:seed -w backend
 # Restart the backend.
 ```
@@ -62,13 +64,19 @@ npm run db:seed -w backend
 
 Use a dedicated database and operator login for sample staging. Set `APP_ENV=staging` there and show the **Sample data** label. Automated tests use isolated databases with local settings. Keep verified previews in a separate database. Seeding refuses revoked artifacts and rolls back the whole batch if a competing publisher commits verified data before the loader acquires the campus lock.
 
-Run `npm run db:migrate -w backend` on existing databases before deploying these reads. The `live_campuses` view excludes revoked releases and requires a matching steward approval for each verified release. A live pointer alone cannot make an unapproved release public.
+The `live_campuses` view excludes revoked releases and requires a matching steward approval for each verified release.
 
-- **`gibi_web`** is the API's login. It can read the `live_campuses` view and nothing else, so drafts, approvals, and history cannot leak through the API.
-- **`gibi_operator`** adds records and changes which release is live. It cannot delete anything. Give each operator a personal login: `CREATE ROLE name LOGIN PASSWORD '...' IN ROLE gibi_operator`.
+- **`gibi_web_<database>`** grants the API login access to the live view.
+- **`gibi_operator_<database>`** grants each named operator permission to add records and move the live pointer. Grant each login membership only in its own database's group. Keep the sample loader's login out of every verified database's groups.
 - **Never edit a migration that has been merged.** Add the next numbered file.
 
-To run the database tests, set `TEST_DATABASE_URL` to a server where you may create databases. They use a temporary database and are skipped without it. CI always runs them.
+### Upgrading an existing database
+
+Apply migration 003 to **each** database on the cluster during a coordinated maintenance window. Stop API and operator sessions first. Run `npm run db:migrate -w backend` in each environment. The migration revokes the old shared grants and public connection rights in the target database. It creates new groups based on the database name and fails if those names already exist. A dropped database leaves its groups in the cluster, so inspect old memberships before reusing a name.
+
+Provision separate logins as above, update each environment's connection URLs and restart the API. Audit explicit connection grants and inherited memberships for the old logins. Verify that the sample login can seed its own database and is denied a connection to the verified database. Use a distinct database owner for each environment.
+
+To run the database tests, set `TEST_DATABASE_URL` to a disposable PostgreSQL cluster where the test administrator may create and drop databases and roles. The integration suite checks isolation across two databases. CI always runs it.
 
 ## Scripts
 

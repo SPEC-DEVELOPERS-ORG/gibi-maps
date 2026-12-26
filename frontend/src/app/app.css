@@ -16,6 +16,7 @@
 
 .campus-links a {
   display: flex;
+  overflow-wrap: anywhere;
   align-items: center;
   min-height: var(--tap-target);
   font-weight: 600;
@@ -31,6 +32,7 @@
 
 .place-list__item {
   display: flex;
+  overflow-wrap: anywhere;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-1) var(--space-4);

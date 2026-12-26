@@ -15,9 +15,15 @@ export const config = {
  * `lib/api.ts` covers a backend that changes between this check and the page.
  */
 export async function proxy(request: NextRequest) {
-  // Decode after splitting, so an encoded slash stays inside its slug and is
-  // rejected below. Next.js has already answered 400 for malformed encoding.
-  const [, , universitySlug, , campusSlug] = request.nextUrl.pathname.split("/").map(decodeURIComponent);
+  // Split first so an encoded slash stays inside its slug for validation.
+  let segments: string[];
+  try {
+    segments = request.nextUrl.pathname.split("/").map(decodeURIComponent);
+  } catch (error) {
+    if (error instanceof URIError) return new NextResponse("Bad request", { status: 400 });
+    throw error;
+  }
+  const [, , universitySlug, , campusSlug] = segments;
 
   let apiPath = "/api/universities";
   if (universitySlug !== undefined && campusSlug !== undefined) {

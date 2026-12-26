@@ -8,8 +8,8 @@
     "start": "node --env-file-if-exists=.env src/server.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
-    "db:seed": "node --env-file-if-exists=.env scripts/campus/seed-sample.ts"
+    "db:migrate": "node --env-file-if-exists=.env scripts/run-migrations.ts",
+    "db:seed": "node --env-file-if-exists=.env scripts/campus/run-seed.ts"
   },
   "dependencies": {
     "@gibi-maps/shared": "*",

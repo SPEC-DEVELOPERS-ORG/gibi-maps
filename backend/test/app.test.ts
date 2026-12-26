@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
+import { loadConfig } from "../src/config.ts";
 import { createInMemoryRepository } from "../src/data/campus-repository.ts";
 import { sampleReleases } from "../src/data/sample-campuses.ts";
 
@@ -124,6 +127,18 @@ describe("public API", () => {
     expect(health.body).toEqual({ status: "unavailable" });
     expect(log).toHaveBeenCalledTimes(2);
     log.mockRestore();
+  });
+
+  it("allows both local dashboard origins from the example environment", async () => {
+    const example = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+    const { corsOrigins } = loadConfig(parseEnv(example));
+    const api = createApp({
+      repository: createInMemoryRepository(sampleReleases, { allowSample: true }),
+      corsOrigins,
+    });
+    for (const origin of ["http://localhost:5174", "http://localhost:4174"]) {
+      await request(api).get("/api/universities").set("Origin", origin).expect("Access-Control-Allow-Origin", origin);
+    }
   });
 
   it("allows only configured browser origins", async () => {

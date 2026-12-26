@@ -139,6 +139,14 @@ describe("pages without JavaScript", () => {
     expect((await visit("/")).visible).not.toContain("Main Campus");
   });
 
+  it.each(["/universities/%/campuses/main", "/universities/example-university/campuses/%ZZ", `${campusUrl}/places/%E0%A4`])(
+    "rejects malformed encoding in %s before contacting the API",
+    async (path) => {
+      expect((await visit(path)).status).toBe(400);
+      expect(keysSeen).toEqual([]);
+    },
+  );
+
   it("treats a percent-encoded address as the same campus", async () => {
     const { status, visible } = await visit("/universities/%65xample-university/campuses/main");
     expect(status).toBe(200);
