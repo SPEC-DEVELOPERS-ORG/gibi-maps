@@ -1,5 +1,7 @@
 # 07 · Verification and release
 
+> **Paths in this document predate the current layout.** Ownership and acceptance criteria still apply. Use the [path map](08-team-assignments.md#where-planned-paths-live-now) to find where each planned file goes.
+
 ## Requirements coverage
 
 | ID | Check | Evidence to keep |
